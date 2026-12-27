@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://media.musiclab.local; media-src https://media.musiclab.local blob:; connect-src 'self' https://media.musiclab.local"><title>First Draft</title><link rel="stylesheet" href="fonts/inter.css"><link rel="stylesheet" href="style.css?v=studio7"><link rel="stylesheet" href="themes.css?v=studio4"><link rel="stylesheet" href="studio-home.css?v=studio5"><link rel="stylesheet" href="studio.css?v=studio15"><link rel="stylesheet" href="library.css?v=1"><link rel="stylesheet" href="stash.css?v=1"></head>
+<body>
+<header><div class="headerStart"><button id="brandHome" class="brand" title="Go to Studio"><svg class="brandLogo" viewBox="120 150 830 720" width="69" height="60" aria-hidden="true" focusable="false"><g class="logoRules"><path d="M132 286h784M132 403h784M132 520h784M132 637h784M132 754h784"/></g><path class="logoMargin" d="M260 158v708"/><g class="logoWave"><circle cx="300" cy="520" r="12"/><circle cx="340" cy="520" r="12"/><path d="M380 482v76M420 441v158M460 402v236M500 447v146M540 484v72M580 464v112M620 491v58M660 397v246M700 333v374M740 276v488M780 333v374M820 397v246M860 462v116"/><circle cx="900" cy="520" r="12"/><circle cx="934" cy="520" r="12"/></g></svg><span>First Draft</span></button><button id="libraryButton" popovertarget="libraryDialog" aria-haspopup="dialog" aria-controls="libraryDialog" aria-expanded="false" title="Quickly add or manage instrumentals">＋ Add <svg class="chevronIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button></div><nav class="segment modeSwitch" aria-label="Workspace mode">
+ <button id="libraryMode" aria-pressed="false" title="Music library"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16M4 10h16M4 15h10M4 20h8"/><path d="M18 13v6.2a2.3 2.3 0 1 1-1.5-2.2V14l4-1v4.2a2.3 2.3 0 1 1-1.5-2.2"/></svg><span>Library</span></button>
+ <button id="recordMode" aria-pressed="true" title="Studio workspace"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"/></svg><span>Studio</span></button>
+</nav><div class="headerEnd"><button id="inspoMode" class="hubNavButton" aria-pressed="false" title="Inspiration library"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18h6M10 22h4"/><path d="M8.2 14.5A7 7 0 1 1 15.8 14.5C14.7 15.3 14 16.1 14 18h-4c0-1.9-.7-2.7-1.8-3.5Z"/></svg><span>Inspo</span></button><button id="themesButton" popovertarget="themesPopover" class="themeTrigger" aria-haspopup="dialog" aria-controls="themesPopover" aria-expanded="false"><i class="themeDot" aria-hidden="true"></i>Themes <svg class="chevronIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button><button id="settingsButton" title="Audio devices, timing and help">Settings</button></div></header>
+<section class="projectbar"><div class="projectheading"><h1 id="projectName">Your next idea starts here.</h1><div id="projectMeta" class="muted small">Import an instrumental to get started</div></div><div class="spacer"></div><div id="lyricsQrDock" class="lyricsQrDock" hidden><button id="lyricsQrStart" class="lyricsQrStart" title="Share this writing over your local Wi-Fi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM5.5 5.5h2v2h-2zM14 3h7v7h-7zM16.5 5.5h2v2h-2zM3 14h7v7H3zM5.5 16.5h2v2h-2zM14 14h3v3h-3zM18 14h3v7h-3zM14 18h3v3h-3z"/></svg><strong>Share lyrics</strong><span>QR · local Wi-Fi</span></button><div id="lyricsQrActive" class="lyricsQrActive" hidden><button id="lyricsQrStop" class="lyricsQrStop" aria-label="Stop sharing lyrics" title="Stop sharing">×</button><button id="lyricsQrExpand" class="lyricsQrExpand" title="Open a larger QR code"><img id="lyricsQrImage" alt="QR code to read these lyrics on a phone"><span id="lyricsQrStatus">Scan to read</span></button></div></div><button id="keyButton" class="analysisButton muted" title="Musical key and scale notes">— Key</button><button id="bpmButton" class="analysisButton muted">— BPM</button><button id="lyricsToggle" aria-controls="lyricsPanel" title="Show or hide the lyrics sidebar">Lyrics <span id="lyricsIndicator">◧</span></button><div id="recordRemoteDock" class="recordRemoteDock" hidden><button id="recordRemoteButton" title="Show the pairing code for First Draft Pocket"><span class="recordRemoteQr"><img id="recordRemoteMiniQr" alt="First Draft Pocket pairing QR"><i id="recordRemoteDot"></i></span><span><strong>First Draft Pocket</strong><small id="recordRemoteMiniStatus">Create pairing code</small></span></button></div><button id="exportButton" class="primary">Export ↗</button></section>
+<section class="transport"><button id="restartButton" class="iconButton transportButton" aria-label="Restart from beginning" title="Restart from beginning and play" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 4h3v16H5zM19 4v16L9 12z"/></svg></button><button id="playButton" class="play transportButton" aria-label="Play from selected point"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button><button id="stopButton" class="transportButton" aria-label="Stop"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="1"/></svg></button><div class="timeblock"><span id="clock" class="time">0:00.00</span><span class="small muted"><span id="barReadout">Bar —</span> · <span id="recordOrigin">Record from </span><b id="anchorReadout">0:00.00</b></span></div><button id="loopButton" class="muted">↻ Loop</button><div class="spacer"></div><label class="small muted" title="Include ticked takes while recording. Recording uses ticked takes when enabled; listening follows the active tab."><input id="hearVocals" type="checkbox"> Vocals while recording</label><button id="recordButton" aria-keyshortcuts="Space Control+Space" class="record" aria-pressed="false"><i></i><span>Hold Space to record</span></button></section>
+<main id="libraryWorkspace" hidden>
+ <section class="musicLibrary" aria-label="Music library">
+  <div class="libHeader">
+   <h1>Library</h1>
+   <label class="libSearch"><span data-li="search"></span><input id="librarySearch" type="search" autocomplete="off" placeholder="Find a song, artist or tag" aria-label="Search music library"><kbd>/</kbd></label>
+   <div class="libLayout" role="group" aria-label="Library layout">
+    <button id="layoutPrev" data-li="left" title="Previous layout"></button>
+    <button id="layoutChoose" popovertarget="libraryLayouts" title="Choose a library layout"><span id="layoutCount"></span><strong id="layoutName"></strong><span data-li="down"></span></button>
+    <button id="layoutNext" data-li="right" title="Next layout"></button>
+   </div>
+   <button id="libraryImport" class="libOutline"><span data-li="add"></span>Add beat</button>
+  </div>
+  <div class="libBar">
+   <div class="libSources" role="group" aria-label="Library source">
+    <button data-library-filter="all" aria-pressed="true">All <span></span></button>
+    <button data-library-filter="project" aria-pressed="false">My songs <span></span></button>
+    <button data-library-filter="inspo" aria-pressed="false">Inspo <span></span></button>
+   </div>
+   <i class="libDivider"></i>
+   <button id="libraryPins" class="libToggle" aria-pressed="false" title="Only pinned tracks"><span data-li="pin"></span>Pinned</button>
+   <button id="libraryLyrics" class="libToggle" aria-pressed="false" title="Only tracks with linked writing"><span data-li="lines"></span>Lyrics</button>
+   <div class="spacer"></div>
+   <button id="libraryReset" hidden>Clear filters</button>
+   <button id="libraryFilterButton" class="libToggle" popovertarget="libraryFilters"><span data-li="filter"></span>Filters <small></small></button>
+   <label class="libSort"><select id="librarySort" aria-label="Sort tracks">
+    <option value="added">Library order</option><option value="recent">Recent activity</option><option value="title">Title</option><option value="artist">Artist</option><option value="album">Album</option>
+    <option value="duration">Duration</option><option value="bpm">BPM</option><option value="key">Key</option><option value="takes">Most takes</option>
+   </select></label>
+   <button id="libraryDirection" data-li="ascending" title="Reverse sort order" aria-pressed="false"></button>
+   <i class="libDivider"></i>
+   <button id="libraryMulti" class="libToggle" aria-pressed="false">Select</button>
+   <button id="libraryManage" data-li="more" title="Track actions" popovertarget="libraryActions"></button>
+  </div>
+  <div id="librarySelection" hidden>
+   <strong id="libSelectedCount"></strong><button id="selectTracks">Select all</button><div class="spacer"></div>
+   <button id="libraryAddCrate"><span data-li="folder"></span>Add to crate</button>
+   <button id="libraryMetadata">Edit metadata</button><button id="libraryExportMetadata">Export tagged copy</button>
+   <button id="deleteTracks"><span data-li="trash"></span>Delete</button><button id="libraryDone">Done</button>
+  </div>
+  <div id="musicLibraryList" role="listbox" aria-multiselectable="true" tabindex="0" aria-label="Music library"></div>
+  <div class="libPlayer" aria-label="Library playback">
+   <div class="libNow"><div id="libraryNowArt"></div><div><strong id="libraryNowTitle"></strong><small id="libraryNowMeta"></small></div></div>
+   <div class="libTransport">
+    <button id="libraryPrevious" title="Previous track" data-li="previous"></button>
+    <button id="libraryPlayPause" title="Play" data-li="play"></button>
+    <button id="libraryStop" title="Stop" data-li="stop"></button>
+    <button id="libraryNext" title="Next track" data-li="next"></button>
+   </div>
+   <div class="libProgress"><time id="libraryNowTime">0:00</time><div id="librarySeek"></div><time id="libraryDuration">0:00</time></div>
+   <div class="libListen">
+    <button id="libraryBeatOnly" title="Preview just the beat, without takes" aria-pressed="false">Beat only</button>
+    <button id="libraryShuffle" aria-pressed="false" title="Shuffle" data-li="shuffle"></button>
+    <button id="libraryRepeat" aria-pressed="false" title="Repeat current track" data-li="repeat"></button>
+   </div>
+   <button id="libraryJump" class="libPrimary">Open Studio</button>
+  </div>
+ </section>
+</main>
+<div id="libraryLayouts" popover="auto" class="libPop" role="group" aria-label="Choose a layout"></div>
+<div id="libraryFilters" popover="auto" class="libPop" role="group" aria-label="Filter music">
+ <div class="libPopHead"><strong>Filters</strong><button id="libraryResetFilters">Reset</button></div>
+ <label>Near BPM <input id="libraryBpm" type="number" min="1" max="400" step="0.1" placeholder="Any tempo"></label>
+ <label>Within <select id="libraryRange"><option value="1">± 1 BPM</option><option selected value="3">± 3 BPM</option><option value="5">± 5 BPM</option><option value="10">± 10 BPM</option></select></label>
+ <label class="libFold"><input type="checkbox" id="libraryFold" checked>Include half and double time</label>
+ <label>Progress <select id="libraryStage"><option value="all">Any stage</option><option value="bare">No takes yet</option><option value="vocal">Has takes</option><option value="song">Takes in song</option><option value="favourites">Favourites</option></select></label>
+ <label>Quality <select id="libraryQuality"><option value="all">All tracks</option><option value="missing">Missing metadata</option><option value="cover">Missing cover</option><option value="review">Needs review</option></select></label>
+ <button class="libPrimary" id="libraryFilterDone" popovertarget="libraryFilters" popovertargetaction="hide">Show tracks</button>
+</div>
+<div id="libraryActions" popover="auto" class="libPop libMenu" role="group" aria-label="Track actions">
+ <strong id="libraryActionTitle"></strong>
+ <button data-lib-action="open"><span data-li="open"></span>Open workspace</button>
+ <button data-lib-action="pin"><span data-li="pin"></span><span id="libraryPinLabel">Pin track</span></button>
+ <button data-lib-action="match"><span data-li="tempo"></span>Find similar tempos</button>
+ <button data-lib-action="crate"><span data-li="folder"></span>Add to crate</button>
+ <button data-lib-action="edit"><span data-li="edit"></span>Edit metadata</button>
+ <button data-lib-action="export"><span data-li="copy"></span>Export tagged copy</button>
+ <button id="libraryMetadataUndo"><span data-li="undo"></span>Undo metadata</button>
+ <button data-lib-action="delete"><span data-li="trash"></span>Remove from library</button>
+ <button data-lib-action="undo"><span data-li="undo"></span>Undo removal</button>
+</div>
+<div id="libraryCrates" popover="auto" class="libPop libMenu">
+ <strong>Add to crate</strong><div id="libraryCrateChoices"></div>
+ <form id="libraryNewCrate"><input id="libraryCrateName" aria-label="New crate name" placeholder="New crate name" maxlength="48" required><button class="libPrimary" type="submit">Create</button></form>
+</div>
+<main id="recordWorkspace"><section class="timeline"><div class="pinned"><div class="overview"><canvas id="overview"></canvas><div id="viewRegion"></div></div><div class="timelineTools"><span class="small muted">Click beat to set start · Ctrl + wheel to zoom</span><div class="loopPresets" aria-label="Loop bars"><span class="small muted">Loop</span><button data-loop-bars="4">4</button><button data-loop-bars="8">8</button><button data-loop-bars="16">16 bars</button></div><div class="spacer"></div><label>Zoom <input type="range" id="zoom" min="0" max="7" step="0.05" value="0" title="Zoom the audio timeline"><output id="zoomValue">1×</output></label><label><input type="checkbox" id="grid"> Bars</label><label title="Scroll the beat and takes under a fixed centre playhead"><input type="checkbox" id="followPlayback" checked> Follow</label><button id="fit" class="small">Fit</button></div><div class="gridrow rulerrow"><div class="tracklabel small caps">INSTRUMENTAL</div><div id="ruler" class="ruler"></div></div><div class="gridrow beatrow"><div class="tracklabel"><strong id="beatLabel">No instrumental</strong><span class="small muted">Start marker <span class="anchorSymbol">▼</span></span></div><div class="lane beatlane" id="beatLane"><canvas id="beatWave"></canvas><div id="gridHandle" class="gridHandle" role="slider" tabindex="0" aria-label="Drag first downbeat"></div><div class="anchor"></div><div class="playhead" hidden></div></div></div><div class="sectionStrip"><span class="caps">SECTIONS</span><div id="sectionList" class="sectionList"></div><button id="addSection" class="sectionAction" aria-label="Add section" title="Add a named section at the selected position"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3h8l10 10-8 8L3 11V3Z"/><circle cx="7.5" cy="7.5" r="1.25"/></svg><span>Add section</span></button></div><div class="filters"><button data-filter="all" title="Browse every take; playback uses the song selection" aria-pressed="true">All takes <span id="count"></span></button><button data-filter="favourites" title="Play favourites with the instrumental, whether ticked or not">★ Favourites</button><button data-filter="song" title="Play ticked recordings with the instrumental">✓ In song</button><span class="selectControl performerFilter"><select id="takePerformerFilter" aria-label="Filter takes by performer"><option value="">All performers</option></select><svg class="chevronIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span><div class="spacer"></div><button id="compareButton" title="Compare two recordings without changing your song selection">A/B compare</button><button id="undoButton" title="Undo last take edit or deletion (Ctrl+Z)">↶ Undo</button><button data-filter="trash" title="Trashed takes can be restored">Trash</button><button id="emptyTrash" hidden>Empty trash…</button></div></div><div id="takes"></div><div id="empty" class="empty"><span class="emptyMark">▂ ▅ ▇ ▃ ▇ ▅ ▂</span><h2>A space for unfinished ideas.</h2><p>Choose an instrumental. Find your spot.<br>Hold Space, try a line, let go and listen.</p><button id="firstImport" class="primary">Choose an instrumental</button></div></section><aside id="lyricsPanel" class="recordLyricsPanel"><div class="asideHead recordLyricsHead"><span class="caps">LYRICS</span><div><button id="recordLyricsSettings" popovertarget="recordLyricsSettingsPopover" aria-haspopup="dialog" aria-controls="recordLyricsSettingsPopover" aria-expanded="false" aria-label="Lyric appearance" title="Lyric appearance"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V2.8h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></svg></button><button id="recordLinkSongs" aria-haspopup="dialog" aria-controls="writingLinksDialog">Link lyrics</button><button id="editLyrics" title="Open the full writing editor and manage writings">Expand ↗</button></div></div><div class="lyricsNameRow"><span class="selectControl"><select id="lyricSelect" aria-label="Writing to edit while recording"></select><svg class="chevronIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span><button type="button" id="recordLyricsBpm" aria-haspopup="dialog" aria-controls="lyricsBpmDialog" title="Change the BPM saved with these lyrics">Edit BPM</button><button type="button" id="recordRenameLyrics" aria-haspopup="dialog">Rename</button></div><div id="lyricsTake" class="small muted hint" hidden></div><div class="recordLyricMeta"><span id="recordLyricsSaveStatus" class="small muted">Saved on this computer</span><button id="clearPassage" class="small" hidden>Use whole writing</button></div><div class="small muted recordPassageHint" id="passageHint">Select words to link only that passage to your next take.</div><div class="recordWritingToolbar" role="toolbar" aria-label="Record lyric tools"><button id="recordInsertSection" title="Add a lyric section">＋ Section</button><button id="recordRhymeColours" aria-pressed="false" title="Find and colour rhyme families"><span class="rhymeDots">A B</span></button><span class="spacer"></span><button type="button" id="recordStash" class="stashToggle" aria-expanded="false" aria-controls="stashDrawer" aria-label="Stash" title="Stash · saved lines from all songs"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4q0-1.5 1.5-1.5h8q1.5 0 1.5 1.5v13.5L10 14l-5.5 3.5Z"/></svg><span>Stash</span><small hidden></small></button><span class="spacer"></span><button id="recordWritingUndo" aria-label="Undo lyric edit" title="Undo (Ctrl+Z)" disabled>↶</button><button id="recordWritingRedo" aria-label="Redo lyric edit" title="Redo (Ctrl+Shift+Z or Ctrl+Y)" disabled>↷</button><button id="newLyrics" title="Start a blank writing here in the sidebar">＋ New</button></div><div id="recordWritingPaper" class="recordWritingPaper lyricPaper"><div id="recordWritingSurface" aria-label="Edit song lyrics while recording"></div><div id="recordLyricsEmpty" class="recordLyricsEmpty">Choose a writing or start a new one.</div>
+<section id="lineAlts" aria-label="Line alternatives">
+ <button id="altHeader" aria-expanded="true" aria-controls="altBody"><strong>ALT</strong><span id="altLine"></span><span id="altTarget"></span><span id="altArrow">⌄</span></button>
+ <div id="altBody">
+  <div id="altList"></div>
+  <form id="altForm"><output id="altCount" title="Estimated syllables"></output><input id="altInput" autocomplete="off" maxlength="500" placeholder="Write an alternative…" aria-label="Alternative lyric"><button id="altCancel" type="button" hidden>Cancel</button><button id="altAdd">+ Add</button></form>
+ </div>
+</section></div><div class="recordSaveDock">
+<div class="countStyles" role="group" aria-label="Syllable number style">
+<button id="countPrev" aria-label="Previous syllable style" title="Previous syllable style">‹</button>
+<span>Syllables <strong id="countStyleName" aria-live="polite"></strong></span>
+<button id="countNext" aria-label="Next syllable style" title="Next syllable style">›</button>
+</div><button id="recordLyricsSave" class="recordLyricsSave">Save lyrics</button></div><div class="readingLines" hidden><div id="readingGutter" class="syllableGutter" aria-label="Syllable targets"></div><article id="lyricsText" tabindex="-1"></article></div></aside></main>
+<main id="writeWorkspace" hidden><section class="writingEditor">
+<div id="writingPlayer" class="writingPlayer" hidden>
+ <div class="writingPlayerHead"><span class="caps">WRITE TO THIS TAKE</span><span id="writingTime" class="small muted"></span></div>
+ <strong id="writingTakeName"></strong><div id="writingTakeRange" class="small muted"></div>
+ <div class="writingPlayerBody"><button id="writingPlay" class="play iconButton" aria-label="Play recording loop"></button><div class="writingWave"><div id="writingProgress"></div><canvas id="writingWave" aria-label="Linked recording waveform"></canvas></div></div>
+ <div class="writingPlayerControls"><button id="writingLoop" aria-pressed="true" title="Repeat this trimmed recording">↻ Loop</button><label><input id="writingBeat" type="checkbox" checked> With instrumental</label><span class="small muted">Always aligned to where you recorded it</span></div>
+</div><div class="writingHeading"><div class="lyricsNameRow"><input id="writingTitle" class="writingTitle" maxlength="200" placeholder="Name this writing…" aria-label="Writing title"><button type="button" id="editorLyricsBpm" aria-haspopup="dialog" aria-controls="lyricsBpmDialog" title="Change the BPM saved with these lyrics">Edit BPM</button><button type="button" id="editorRenameLyrics" aria-haspopup="dialog">Rename</button></div><div class="editorMeta"><span id="saveStatus">Autosaved on this computer</span><span id="writingStats"></span></div></div>
+<div class="writingToolbar" role="toolbar" aria-label="Writing tools">
+ <button id="insertSection" class="toolbarImportant" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h10M4 19h16"/><path d="M18 9v6M15 12h6"/></svg>Add section</button>
+ <button id="rhymeColours" aria-pressed="false"><span class="rhymeDots">A B</span> Rhyme colours</button>
+ <button type="button" id="editorStash" class="stashToggle" aria-expanded="false" aria-controls="stashDrawer" aria-label="Stash" title="Stash · saved lines from all songs"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4q0-1.5 1.5-1.5h8q1.5 0 1.5 1.5v13.5L10 14l-5.5 3.5Z"/></svg><span>Stash</span><small hidden></small></button>
+ <button id="writingFocus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>Focus</button>
+ <span class="toolbarDivider"></span>
+ <button id="fontDown" aria-label="Smaller writing text" title="Smaller text">A−</button><button id="fontUp" aria-label="Larger writing text" title="Larger text">A＋</button>
+ <button id="lineSpacing" title="Change line spacing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 7V3m0 0L1 5m2-2 2 2M3 17v4m0 0-2-2m2 2 2-2"/></svg>Spacing</button>
+ <button id="pageAlign" title="Move the writing page left or centre"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Page</button>
+ <span class="toolbarDivider"></span>
+ <button id="writingUndo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M5 12h8a6 6 0 0 1 6 6"/></svg></button>
+ <button id="writingRedo" aria-label="Redo" title="Redo (Ctrl+Shift+Z or Ctrl+Y)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 7 5 5-5 5m4-5h-8a6 6 0 0 0-6 6"/></svg></button>
+ <button id="writingVersions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>Versions</button>
+</div>
+<div id="writingCanvas" class="writingCanvas"><div id="writingPaper" class="writingPaper lyricPaper"><textarea id="writingText" hidden aria-hidden="true"></textarea><div id="writingSurface" aria-label="Song lyrics"></div></div></div>
+<div id="lineActions" class="lineActions" hidden><button data-line-action="collapse" title="Collapse or expand section">⌄</button><button data-line-action="play" title="Play attached take">▶</button><button data-line-action="record" title="Record this line">●</button><button data-line-action="duplicate" title="Duplicate line">⧉</button><button data-line-action="alternative" title="Add alternative">＋ Alt</button><button data-line-action="up" title="Move up">↑</button><button data-line-action="down" title="Move down">↓</button><button data-line-action="finished" title="Mark finished">✓</button><button data-line-action="delete" title="Delete line">×</button></div>
+<div class="editorFooter"><button id="backRecord">← Back to Studio</button><button id="editorLinkSongs" aria-haspopup="dialog" aria-controls="writingLinksDialog">Link lyrics</button><span id="wordCount" class="muted small"></span></div></section><aside class="writingAside"><div class="asideHead"><span class="caps">YOUR WRITING</span><button id="newWriting">＋ New</button></div><div class="writingActions"><button id="manageWritings">Select writings</button><button id="undoWritingDelete" hidden>Undo delete</button></div><input id="writingSearch" placeholder="Find writing…" aria-label="Find writing"><div id="writingList"></div><div class="asideHead linkedHead"><span class="caps">LINKED RECORDINGS</span></div><div id="linkedTakes"></div></aside>
+<aside id="rhymeDrawer" class="rhymeDrawer" hidden><div class="rhymeDrawerHead"><div><span class="caps">RHYMES FOR</span><h2 id="drawerWord">—</h2></div><button id="closeRhymes" aria-label="Close rhyme drawer">×</button></div><div id="rhymeLoading" class="rhymeLoading" hidden>Finding rhymes…</div><div id="rhymeTabs" class="rhymeTabs"><button data-rhyme-tab="perfect" aria-pressed="true">Perfect</button><button data-rhyme-tab="near">Near</button><button data-rhyme-tab="phrases">Phrases</button><button data-rhyme-tab="sounds">Sounds</button><button data-rhyme-tab="saved">Saved</button></div><div id="rhymeResults" class="rhymeResults"></div><div class="rhymeGroups"><span class="caps">MARK LINE</span><div id="rhymeGroupChoices"></div></div><div class="rhymeSources"><span class="small muted">More results</span><button data-rhyme-provider="rhymezone">RhymeZone ↗</button><button data-rhyme-provider="lazyjot">Lazyjot ↗</button><button data-rhyme-provider="rhymer">Rhymer ↗</button><button data-rhyme-provider="rappad">RapPad ↗</button></div><p class="small muted rhymeCredit">Results powered by Datamuse. Only the selected word is searched.</p></aside></main>
+<main id="inspoWorkspace" class="creativeWorkspace" hidden><section class="hubPage inspoHub" id="inspoDropZone"><div class="hubToolbar"><div><span class="caps">REFERENCE LIBRARY</span><h1>Inspo</h1></div><div class="hubToolbarActions"><input id="inspoSearch" type="search" placeholder="Search artist, song, tag…" aria-label="Search inspiration"><button id="addInspo" class="inspoPrimary">＋ Add song</button></div></div><div id="inspoDropHint" class="inspoDropHint"><strong>Drop a song anywhere</strong><span>MP3, WAV, FLAC, M4A, AAC, WMA or AIFF · tags are read when available</span><button id="browseInspoAudio">Choose audio</button><div id="inspoAudioProgress" class="uploadProgress" hidden><i></i></div></div><div id="inspoGrid" class="inspoGrid"></div><section id="inspoDetail" class="inspoDetail" hidden><button id="closeInspoDetail" class="hubBack">← All inspiration</button><div class="inspoHero"><div id="inspoCover" class="inspoCover" title="Drop audio here to attach or replace it"></div><div><span id="inspoAlbum" class="caps"></span><h1 id="inspoTitle"></h1><h2 id="inspoArtist"></h2><p id="inspoCredits" class="muted"></p><div id="inspoTags" class="tagList"></div><div class="hubInlineActions"><button id="favouriteInspo" title="Favourite this reference">☆ Favourite</button><button id="editInspo">Edit details</button></div></div></div><section id="inspoPractice" class="inspoPractice" hidden><div class="practiceHead"><div><span class="caps">PRACTICE AUDIO</span><strong id="inspoAudioName"></strong></div><div class="hubInlineActions"><button id="replaceInspoAudio">Replace audio</button><button id="removeInspoAudio" class="dangerText">Remove</button></div></div><audio id="inspoAudio" preload="metadata" crossorigin="anonymous"></audio><div class="practiceTransport"><button id="inspoBackFive" title="Back 5 seconds">−5</button><button id="inspoAudioPlay" class="inspoAudioPlay" aria-label="Play practice audio">▶</button><button id="inspoForwardFive" title="Forward 5 seconds">+5</button><span id="inspoAudioTime" class="practiceTime">0:00 / 0:00</span><div class="spacer"></div><label>Speed <span class="selectControl"><select id="inspoSpeed"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option></select><svg class="chevronIcon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></label><button id="inspoLoopToggle" aria-pressed="true">↻ Loop on</button></div><div id="inspoWaveform" class="inspoWaveform"><canvas id="inspoWaveCanvas"></canvas><div id="inspoLoopRange" class="inspoLoopRange"></div><div id="inspoAudioHead" class="inspoAudioHead"></div></div><div class="practiceSelection"><span id="inspoSelectionReadout" class="muted">Drag across the waveform to select a phrase.</span><div class="spacer"></div><button id="inspoSetStart">Set start</button><button id="inspoSetEnd">Set end</button><input id="inspoLoopName" maxlength="100" placeholder="Verse, tricky four bars…"><button id="saveInspoLoop">Save loop</button><button id="sendInspoLoop" class="inspoPrimary">Send loop to phone</button></div><div id="inspoLoops" class="inspoLoops"></div><section id="inspoStems" class="stemWorkbench"><div class="stemHead"><div><span class="caps">STEM STUDIO · PRIVATE &amp; OFFLINE</span><strong>Practise inside the track</strong><small id="stemStatus">Original audio is always preserved.</small></div><div class="hubInlineActions"><button id="remoteStudioButton" class="remoteStudioButton">Phone remote</button><span class="selectControl"><select id="stemMode" aria-label="Stem separation quality"><option value="clean">Clean · 4 stems</option><option value="detailed">Detailed · 6 stems</option></select><svg class="chevronIcon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span><button id="separateStems" class="stemPrimary">Separate stems</button></div></div><div id="stemMixer" hidden><div class="stemMixerBar"><div id="stemSetTabs" class="stemSetTabs"></div><div id="stemPresets" class="stemPresets"><button data-stem-preset="full">Full Mix</button><button data-stem-preset="instrumental">Instrumental</button><button data-stem-preset="acapella">Acapella</button><button data-stem-preset="rhythm">Rhythm</button><button data-stem-preset="nodrums">No Drums</button></div><label class="stemMaster">Master <input id="stemMaster" type="range" min="0" max="1" step="0.01" value="1"><output id="stemMasterValue">100%</output></label></div><div id="stemRows" class="stemRows"></div><div id="remoteTakePanel" class="remoteTakePanel" hidden><span>PHONE RECORDING</span><button id="remoteTakeToggle" aria-pressed="true">My latest take · ON</button></div><div class="stemExport"><span class="selectControl"><select id="stemExportPart" aria-label="What to export"><option value="mix">Custom mix</option></select><svg class="chevronIcon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span><span class="selectControl"><select id="stemExportRange" aria-label="Export range"><option value="whole">Whole song</option><option value="selection">Selected loop</option></select><svg class="chevronIcon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span><button id="exportStemMix">Export</button><button id="shareStemMix" class="stemPrimary">Send to phone</button><div class="spacer"></div><button id="deleteStemSet" class="dangerText">Remove this cache</button></div><div id="stemAudioHost" hidden></div><audio id="inspoPhoneTake" preload="auto" crossorigin="anonymous"></audio></div></section></section><section id="inspoNoAudio" class="inspoNoAudio"><strong>Attach the track to practise it here.</strong><span>Drop audio on this song, or choose a file. Your copy stays private.</span><button id="attachInspoAudio">Attach audio</button></section><div class="inspoColumns"><article><span class="caps">LYRICS · READ ONLY</span><div id="inspoLyrics" class="referenceLyrics"></div></article><aside><span class="caps">YOUR SONG NOTES</span><textarea id="inspoStudyNotes" rows="10" maxlength="50000" placeholder="Flow, delivery, rhyme patterns, ideas to try…"></textarea><button id="saveInspoNotes" class="wide">Save notes</button><p class="small muted">Click the S marker beside a lyric line to set its syllable count or add a line-specific note.</p><p class="small muted">Stored privately in your First Draft library. Nothing is fetched or posted.</p></aside></div></section></section></main>
+<footer><div class="level"><label>Beat <input id="beatGain" type="range" min="0" max="1.5" step="0.01" value="0.75"></label><button type="button" class="gainReset" id="beatValue" title="Reset beat to 100%">75%</button></div><div class="level"><label>Vocals <input id="vocalGain" type="range" min="0" max="2" step="0.01" value="1"></label><button type="button" class="gainReset" id="vocalValue" title="Reset vocals to 100%">100%</button></div><div class="spacer"></div><div id="meter" title="Live microphone level; audio is saved only while holding Space"><i></i></div><span id="micStatus" class="small muted">Starting audio…</span><button id="devicesButton" popovertarget="devicesPopover" class="small" aria-haspopup="dialog" aria-controls="devicesPopover" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 14v-3a8 8 0 0 1 16 0v3M4 13H2v7h5v-7ZM20 13h2v7h-5v-7Z"/></svg>Audio devices <svg class="chevronIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 15 6-6 6 6"/></svg></button></footer><div class="statusbar"><span id="status">Opening your library…</span><span>LOCAL · PRIVATE · AUTOSAVED</span></div>
+<dialog id="youtubeDialog" class="projectToolDialog" aria-labelledby="youtubeTitle">
+ <form id="youtubeForm">
+  <div class="dialogHead"><h2 id="youtubeTitle">Add a YouTube beat</h2><button type="button" id="youtubeClose" aria-label="Close import">✕</button></div>
+  <p id="youtubeDestination">Opens a new song in Studio. Your current project stays in the Library.</p>
+  <label class="field">YouTube link<input id="youtubeUrl" inputmode="url" autocomplete="off" spellcheck="false" maxlength="4096" placeholder="Paste a video link here" required autofocus aria-describedby="youtubeHint"></label>
+  <p class="muted" id="youtubeHint">One video up to 24 minutes. Use audio you own or have permission to download.</p>
+  <p class="muted" id="youtubeSetup" hidden>First use downloads about 187 MB of tools for this computer.</p>
+  <progress id="youtubeProgress" hidden aria-label="Import progress" max="100"></progress>
+  <p id="youtubeStatus" role="status" aria-live="polite" hidden></p>
+  <div class="dialogActions"><button id="youtubeCancel" type="button">Cancel</button><button class="primary" id="youtubeSubmit" type="submit" disabled>Import beat</button></div>
+ </form>
+</dialog>
+<div id="instrumentalMenu" class="takeMenu" popover="auto" role="menu" aria-label="Instrumental options">
+ <button id="renameInstrumental" role="menuitem">Rename</button>
+</div>
+<dialog id="renameInstrumentalDialog" class="projectToolDialog" aria-labelledby="renameInstrumentalHeading">
+ <form id="renameInstrumentalForm">
+  <h2 id="renameInstrumentalHeading">Rename instrumental</h2>
+  <label class="field">Instrumental name<input id="instrumentalName" maxlength="300" required autocomplete="off" autofocus></label>
+  <p id="renameInstrumentalStatus" role="alert" hidden></p>
+  <div class="dialogActions"><button type="button" data-close>Cancel</button><button id="saveInstrumentalName" type="submit" class="primary">Rename</button></div>
+ </form>
+</dialog>
+<dialog id="renameLyricsDialog" class="projectToolDialog" aria-labelledby="renameLyricsHeading">
+ <form id="renameLyricsForm">
+  <h2 id="renameLyricsHeading">Rename lyrics</h2>
+  <label class="field">Lyrics name<input id="renameLyricsInput" maxlength="200" required autocomplete="off"></label>
+  <div class="dialogActions"><button type="button" id="renameLyricsCancel">Cancel</button><button id="renameLyricsSave" type="submit" class="primary">Rename</button></div>
+ </form>
+</dialog>
+<dialog id="lyricsBpmDialog" class="projectToolDialog" aria-labelledby="lyricsBpmHeading" aria-describedby="lyricsBpmName lyricsBpmScope">
+ <form id="lyricsBpmForm">
+  <h2 id="lyricsBpmHeading">Edit lyrics BPM</h2>
+  <strong id="lyricsBpmName"></strong>
+  <p id="lyricsBpmScope" class="muted">Saves this tempo wherever these lyrics are linked. The beat and recordings stay unchanged.</p>
+  <button type="button" id="lyricsBpmUseBeat"></button>
+  <label class="field" for="lyricsBpmInput">Custom BPM
+   <input type="number" id="lyricsBpmInput" inputmode="decimal" min="1" max="300" step="0.1" autocomplete="off" required>
+  </label>
+  <p id="lyricsBpmError" role="alert" hidden></p>
+  <div class="dialogActions"><button type="button" id="lyricsBpmCancel">Cancel</button><button id="lyricsBpmSave" type="submit">Save BPM</button></div>
+ </form>
+</dialog>
+<dialog id="assignLyricsDialog" class="projectToolDialog" aria-labelledby="assignLyricsTitle">
+ <form id="assignLyricsForm">
+  <h2 id="assignLyricsTitle">Assign lyrics to take</h2>
+  <label class="field"><strong id="assignLyricsName"></strong><select id="assignLyricsChoice" aria-label="Lyrics for this take"></select></label>
+  <p class="muted">These lyrics open when you play this take. The song’s lyrics and the original recorded words stay unchanged.</p>
+  <div class="dialogActions"><button type="button" id="assignLyricsCancel">Cancel</button><button id="assignLyricsSave" type="submit" class="primary">Save assignment</button></div>
+ </form>
+</dialog>
+<dialog id="writingLinksDialog" class="projectToolDialog" aria-labelledby="writingLinksTitle">
+ <form id="writingLinksForm">
+  <div class="dialogHead"><h2 id="writingLinksTitle">Link lyrics to songs and takes</h2><button type="button" id="writingLinksClose" aria-label="Close lyric links">✕</button></div>
+  <strong id="writingLinksName"></strong>
+  <p class="muted">Choose a song or individual takes. Edits are shared. Each recording keeps its original words.</p>
+  <input id="writingLinksFilter" type="search" aria-label="Filter songs and takes" placeholder="Filter songs and takes" hidden>
+  <div id="writingLinksList" role="group" aria-label="Songs and takes"></div>
+  <div id="writingLinksSummary" class="muted" role="status"></div>
+  <label id="writingReplace" hidden><input type="checkbox" id="writingReplaceConfirm"><span id="writingReplaceText"></span></label>
+  <p id="writingLinksError" role="alert" hidden></p>
+  <div class="dialogActions"><button id="writingLinksCancel" type="button">Cancel</button><button class="primary" type="submit" id="writingLinksSave" disabled>Save links</button></div>
+ </form>
+</dialog>
+<div id="libraryDialog" class="quickPopover" popover="manual" role="dialog" aria-labelledby="libraryTitle"><div class="dialogHead"><h2 id="libraryTitle">Your instrumentals</h2><button data-popover-close aria-label="Close library">✕</button></div><p class="muted">Each beat keeps its takes, song selection and recording position.</p><div id="projectList"></div><button id="importButton" class="primary wide">＋ Import instrumental</button><div class="dialogActions"><button id="backupButton">Save backup…</button><button id="restoreButton">Restore backup…</button><button id="openLibrary">Open folder ↗</button></div></div>
+<dialog id="settingsDialog" aria-labelledby="settingsTitle">
+ <header class="studioDialogHead">
+  <h2 id="settingsTitle" title="Drag to move settings">Settings</h2>
+  <button id="wavePlay" class="iconButton" hidden></button>
+  <span id="diagnosticFreshness" class="muted" hidden></span>
+  <button id="refreshDiagnostics" class="studioOutline" hidden>Refresh</button>
+  <button data-close aria-label="Close settings" class="settingsClose">✕</button>
+ </header>
+ <div class="settingsFrame">
+  <nav class="settingsNav" aria-label="Settings pages">
+   <span class="caps">Studio</span>
+   <button data-settings="audio" aria-current="page">Audio devices</button>
+   <button data-settings="recording">Recording</button>
+   <button data-settings="waveform">Waveform</button>
+   <button data-settings="keys">Shortcuts</button>
+   <span class="caps">Diagnostics</span>
+   <button data-settings="overview" id="commandCentre">Command Centre</button>
+   <button data-settings="activity">Activity log</button>
+   <button data-settings="flow">Data flow</button>
+   <button data-settings="report">Share a report</button>
+   <div class="settingsFoot"><kbd>F8</kbd> Flag a problem</div>
+  </nav>
+  <div class="settingsContent">
+   <section data-page="audio">
+    <h2>Audio devices</h2>
+    <p>Changes take effect immediately and stop playback.</p>
+    <div class="studioBlock">
+     <label class="field">Microphone<span class="selectControl"><select id="inputDevice"></select><svg class="chevronIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></label><label class="field">Playback device<span class="selectControl"><select id="outputDevice"></select><svg class="chevronIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></label>
+     <p id="settingsDeviceStatus" class="popoverStatus" role="status"></p>
+     <div class="studioActions"><button id="refreshDevices" class="studioOutline">Refresh devices</button><button id="useDefaultDevices" class="studioOutline">Use Windows defaults</button></div>
+    </div>
+    <label class="studioOption"><input id="monitor" type="checkbox"><span>Hear my microphone live<small>Use headphones to avoid feedback. Monitoring stops when you leave the app.</small></span></label>
+    <details class="studioBlock" id="timingPanel"><summary>Timing correction</summary>
+     <p>For future recordings on this microphone and playback device. Positive values move vocals earlier, negative values move them later.</p>
+     <div class="studioActions"><label for="offsetMs">Correction in ms</label><input type="number" id="offsetMs" min="-1000" max="1000" step="1" required><button id="saveOffset" class="studioOutline">Save correction</button></div>
+     <p id="timingGuide">In a quiet room, hold one headphone earcup next to your mic. The check plays four soft chirps. Mic audio stays in memory and is discarded after the check.</p>
+     <div class="studioActions"><button id="checkTiming" class="studioOutline" aria-describedby="timingGuide">Check timing</button><button id="useTiming" class="primary" hidden>Use result</button></div>
+     <p id="timingStatus" role="status"></p>
+     </details>
+   </section>
+   <section data-page="recording" hidden>
+    <h2>Recording</h2>
+    <p>Tap Space to play or stop. Hold it to record, then release to save.</p>
+    <div class="studioBlock">
+     <label class="studioChoice"><span>Space hold time<small>Shorter holds start faster. Choose a longer hold if taps become takes.</small></span>
+      <select id="recordHoldMs"><option value="120">Fast · 120 ms</option><option value="200">Standard · 200 ms</option><option value="300">Relaxed · 300 ms</option><option value="500">Long · 500 ms</option></select></label>
+     <label class="studioOption"><input type="checkbox" id="replayAfterRecording"><span>Listen back after each take<small>Play the recorded section once, including the takes marked In song.</small></span></label>
+     <label class="studioOption"><input type="checkbox" id="autoTakeDrafts"><span>Create a lyric draft for every take<small>When off, desktop recording keeps your current writing open. The take still remembers the words. Use Take options → Add lyrics to make a draft later.</small></span></label>
+     <div class="studioActions"><button class="primary" id="saveRecordPreferences">Save recording settings</button><span id="recordPrefStatus" role="status"></span></div>
+    </div>
+    <p>Hold the record button or Ctrl + Space for an immediate start. During playback the beat keeps running and your punch becomes the new start marker. First Draft holds up to one second of audio in memory from key-down so your first word is kept. A tap discards it.</p>
+   </section>
+   <section data-page="waveform" hidden>
+    <h2>Waveform</h2>
+    <p>Preview the beat display. Changes save automatically on this computer.</p>
+    <div class="studioBlock">
+     <canvas id="beatPreview" aria-label="Waveform preview"></canvas>
+     <div class="beatLooks" id="beatLooks" role="group" aria-label="Beat waveform appearance">
+
+ <div class="beatStepper"><button id="beatPrev" aria-label="Previous waveform" title="Previous waveform">‹</button><select id="beatLook" aria-label="Waveform variation"></select><button id="beatNext" aria-label="Next waveform" title="Next waveform">›</button></div>
+ <button id="beatMotion" title="Jump to animated waveforms">Animate</button>
+ <div class="beatColourLabel">Colour <strong id="beatColourName"></strong></div>
+ <div id="beatColours" role="group" aria-label="Waveform colours"></div>
+</div>
+    </div>
+    <div class="studioBlock">
+     <label class="studioOption"><input type="checkbox" id="settingsFollow" checked><span>Follow playback<small>Scroll the beat and takes under a fixed centre line.</small></span></label>
+     <div class="studioActions"><button class="studioOutline" id="resetBeatLook">Restore defaults</button></div>
+    </div>
+   </section>
+   <section data-page="keys" hidden>
+    <h2>Shortcuts</h2>
+    <p>In Studio, choose your starting point by clicking the beat.</p>
+    <dl class="keyList">
+     <dt>Tap <kbd>Space</kbd></dt><dd>Play from your marker or stop playback.</dd>
+     <dt>Pause / Stop</dt><dd>Pause the timeline to hold your place. Tap Space to resume or hold it to record from there. Stop returns to the start marker.</dd>
+     <dt>Hold <kbd>Space</kbd></dt><dd>Record from the marker or punch in over the playing beat. Release to save.</dd>
+     <dt><kbd>Ctrl</kbd> + <kbd>Space</kbd></dt><dd>Record immediately while held, even from the Studio lyrics editor. Plain Space inserts a space while typing.</dd>
+     <dt><kbd>Esc</kbd></dt><dd>Leave the lyrics editor or stop playback. An active take is saved.</dd>
+     <dt><kbd>F8</kbd></dt><dd>Flag a problem for the Command Centre, even during a take.</dd>
+     <dt><kbd>Ctrl</kbd> + wheel</dt><dd>Zoom under the pointer. Fit shows the whole song. Follow keeps the playhead in view.</dd>
+     <dt><kbd>Ctrl</kbd> + <kbd>Z</kbd></dt><dd>Undo a take edit. While typing, undo the last text edit.</dd>
+    </dl>
+    <p>Click a clip to listen or drag its edges to trim. Use its options menu to duplicate, add lyrics, apply effects or move it to Trash. Favourites plays starred takes. Your export uses takes marked In song.</p>
+   </section>
+   <div id="diagnosticStatus" role="status" hidden></div>
+   <section data-page="overview" hidden>
+    <div class="studioPageTitle"><h2>Command Centre</h2><div class="studioActions"><button class="studioOutline" id="markProblem">Flag a problem <kbd>F8</kbd></button><button class="studioLink" data-go="report">Share a report →</button></div></div>
+    <p id="studioSummary">Checking this session…</p>
+    <p id="studioAttention" class="issueText"></p>
+    <div class="healthTiles" id="healthTiles"></div>
+    <div class="studioBlock studioHistory">
+     <div class="studioPageTitle"><h3>Last minute</h3><span id="historyDetail"></span></div>
+     <div id="timingHistory" role="img" aria-label="Slowest frame, timeline paint or UI task each second"></div>
+     <div class="historyKey"><span>60s ago</span><span>Peak time per second<em></em>50 ms or more<i></i>Flag</span><span>Now</span></div>
+    </div>
+    <div class="healthColumns">
+     <div class="studioBlock"><h3>Audio engine</h3><div id="audioFacts"></div></div>
+     <div class="studioBlock"><h3>Interface</h3><div id="renderFacts"></div></div>
+    </div>
+    <div class="studioBlock"><div class="studioPageTitle"><h3>Slowest operations</h3><button data-go="activity" class="studioLink">View log →</button></div><div id="slowOperations"></div></div>
+   </section>
+   <section data-page="activity" hidden>
+    <div class="studioPageTitle"><h2>Activity log</h2><button class="studioOutline" id="openLogs">Open local logs ↗</button></div>
+    <p>Recent actions and timings, newest first. Raw files in the logs folder can contain private details. Use a report for sharing.</p>
+    <div class="studioActions">
+     <select id="activityFilter" aria-label="Activity filter"><option value="all">All events</option><option value="issues">Problems</option><option value="marker">Flagged moments</option><option value="history">Earlier sessions</option></select>
+     <button id="pauseEvents" class="studioOutline" aria-pressed="false">Pause feed</button>
+     <button class="studioLink" data-go="report">Share a report →</button>
+    </div>
+    <div id="studioEvents"></div>
+   </section>
+   <section data-page="flow" hidden>
+    <h2>Data flow</h2>
+    <p>Follow a take from the microphone to the library. Counts reflect the current library, including media outside Studio.</p>
+    <div id="signalPath"></div>
+    <details class="studioBlock">
+     <summary>Where a take goes</summary>
+     <p>During playback, pressing Space holds up to one second of microphone audio in memory while First Draft checks for a hold. A tap discards it. Remember is a separate, optional ten-second buffer.</p>
+     <p>Windows timestamps line up your voice with the beat. A background writer saves the original mono WAV in the project’s takes folder. A recovery entry in pending stays until the library saves.</p>
+     <p>The library.json index stores timing, edits, lyrics and versions. The previous save lives in library.json.bak. Use Save backup in the Add menu to keep the media too.</p>
+    </details>
+    <div class="healthColumns">
+     <div class="studioBlock"><h3>Library</h3><div id="libraryFacts"></div></div>
+     <div class="studioBlock"><h3>Storage &amp; memory</h3><div id="storageFacts"></div></div>
+    </div>
+    <div class="studioBlock">
+     <div class="studioPageTitle"><h3>Library files</h3><button id="checkFiles" class="studioOutline">Check files</button></div>
+     <p id="fileCheckSummary" role="status">Check for missing, empty or inaccessible media. This reads file sizes only.</p>
+     <div id="fileGroups"></div>
+     <p id="pendingStatus"></p>
+    </div>
+    <div class="studioBlock"><h3>Sharing &amp; connections</h3><div id="connectionFacts"></div>
+     <p>Phone and QR sessions can transfer selected media. Online searches, account sign-in and optional sharing contact external services when used. Diagnostics stay on this computer.</p>
+    </div>
+    <div class="studioActions"><button id="revealData" class="studioOutline">Open library folder ↗</button><button id="revealHistory" class="studioOutline">Open logs ↗</button></div>
+   </section>
+   <section data-page="report" hidden>
+    <h2>Share a report</h2>
+    <p>Press F8 when something feels off. Describe what happened, then save the report and ask Codex on this computer to read your latest First Draft report. You can also paste or attach it in chat. Nothing is sent automatically.</p>
+    <p id="lastFlag"></p>
+    <label class="field">What happened? <textarea id="issueNote" rows="4" maxlength="1200" placeholder="For example, I pressed Space during playback and the first word was missing."></textarea></label>
+    <div class="studioBlock">
+     <h3>What’s included</h3>
+     <p>Your note, flags, timings, device readiness, error codes, library counts and app versions. Reports leave out audio, lyrics, names, paths, links and raw error text. Leave private details out of your note.</p>
+     <div class="studioActions"><button id="copyReport" class="primary">Copy report</button><button id="saveReport" class="studioOutline">Save report</button><button id="openReports" class="studioLink">Open reports ↗</button></div>
+     <p id="reportStatus" role="status"></p>
+    </div>
+    <details id="previewReport" class="studioBlock"><summary>Preview report</summary><pre id="reportJson"></pre></details>
+   </section>
+  </div>
+ </div>
+</dialog>
+<dialog id="bpmDialog" class="featureDialog"><div class="dialogHead"><div><span class="caps">BEAT ANALYSIS</span><h2>Tempo &amp; grid</h2></div><button data-close>✕</button></div><p id="tempoConfidence" class="analysisConfidence"></p>
+<button id="useTempo" class="subtle" hidden>Use detected tempo and downbeat</button>
+<p id="tempoStatus" role="status" class="small muted"></p><label class="field">BPM <span class="inline"><input type="number" id="bpm" min="0" max="300" step="0.1"><button id="halfTempo">÷2</button><button id="doubleTempo">×2</button><button id="tapTempo">Tap</button></span><small>Half-time and double-time can both describe the same rhythm. Audio speed never changes.</small></label><label class="field">First downbeat <span class="inline"><input type="number" id="gridOffset" min="0" step="0.001"><span>seconds</span></span><small>Drag the red bar marker on the instrumental for faster correction.</small></label><div class="inline"><label class="field">Loop from<input type="number" id="loopStart" min="0" step="0.1"></label><label class="field">Loop to<input type="number" id="loopEnd" min="0" step="0.1"></label></div><div class="dialogActions"><button id="reanalyze" class="subtle">Reanalyse instrumental</button><button id="saveTempo" class="primary">Save grid</button></div></dialog><dialog id="analysisDialog" class="featureDialog"><div class="dialogHead"><div><span class="caps">MUSICAL ANALYSIS</span><h2 id="analysisKey">Key</h2></div><button data-close>✕</button></div><p id="keyConfidence" class="analysisConfidence"></p><div class="analysisHero"><div><span class="caps">SCALE NOTES</span><strong id="scaleNotes">—</strong></div><div><span class="caps">ALTERNATIVE</span><strong id="alternateKey">—</strong></div></div><h3>Key across the instrumental</h3><div id="keyRegions" class="keyRegions"></div><h3>Instrumental level</h3><div class="analysisHero"><div><span class="caps">LOUDNESS</span><strong id="beatLoudness">—</strong></div><div><span class="caps">TRUE PEAK</span><strong id="beatTruePeak">—</strong></div></div><p class="small muted">Key detection is a writing aid. Trust your ear when the confidence is low or the harmony is deliberately ambiguous.</p><button id="analysisReanalyze" class="subtle wide">Reanalyse instrumental</button></dialog>
+<dialog id="takeDialog"><div class="dialogHead"><h2 id="takeDialogTitle">Take</h2><button data-close>✕</button></div><label class="field">Take volume<input id="takeGain" type="range" min="0" max="8" step="0.01"></label><button id="takeSpeakerVersion" class="speakerVersion wide" hidden>Original / Speaker Clean</button><div id="takeCleanInfo" class="small muted" hidden></div><button id="takeEffects" class="subtle wide">Voice preset & preview…</button><details class="studioBlock" id="takeTiming" hidden>
+ <summary>Adjust timing</summary>
+ <p class="small muted">Shift just this take. Positive moves it earlier, negative moves it later.</p>
+ <div class="studioActions"><button id="takeEarlier">Earlier 10 ms</button><label><input type="number" id="takeOffset" aria-label="Take correction in milliseconds" min="-1000" max="1000" step="1" required> ms</label><button id="takeLater">Later 10 ms</button></div>
+ <p class="small" id="takeTimingStatus" role="status"></p>
+ <div class="studioActions"><button id="previewTiming">Preview with beat</button><button id="resetTiming">Reset</button><button id="applyTiming" class="primary">Apply</button></div>
+</details><div id="takeDetails" class="small muted"></div><h3>Words at the time</h3><pre id="takeWords"></pre><div class="dialogActions"><button id="takeAddLyrics" class="primary">Add lyrics</button><button id="restoreTrim">Restore full recording</button><button id="deleteTake">Move to trash</button></div></dialog>
+
+<dialog aria-labelledby="effectsTitle" id="effectsDialog" class="featureDialog"><div class="dialogHead"><div><span class="caps">VOICE PRESET</span><h2 id="effectsTitle">Your voice</h2></div><button data-close aria-label="Close voice presets">✕</button></div>
+<p class="muted">Shape the demo. Your original WAV stays untouched.</p>
+<label class="field">Preset<span class="selectControl"><select id="effectPreset"><option value="dry">Original · no effects</option><option value="clean">Clean Rap</option><option value="punchy">Punchy</option><option value="spacey">Spacey Adlib</option><option value="slap">50s Slapback</option><option value="disco">80s Double</option><option value="hard_tune">Hard Tune</option><option value="robot">Robot</option><option value="helium">Helium</option></select><svg class="chevronIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></label><div id="effectTuning" hidden><label>Song key <select id="effectKey"><option value="0">C</option><option value="1">C♯</option><option value="2">D</option><option value="3">E♭</option><option value="4">E</option><option value="5">F</option><option value="6">F♯</option><option value="7">G</option><option value="8">A♭</option><option value="9">A</option><option value="10">B♭</option><option value="11">B</option></select></label><label>Scale <select id="effectScale"><option value="major">Major</option><option value="minor">Minor</option><option value="chromatic">Chromatic</option></select></label></div>
+<p id="effectDescription" class="small muted"></p>
+<label class="field">Amount <span class="effectAmountRow"><input id="effectAmount" type="range" min="0" max="100" step="1"><input id="effectAmountValue" type="number" min="0" max="100" step="1" aria-label="Amount percent"><span>%</span></span></label>
+<div class="effectListen"><div class="segment" aria-label="Compare original and processed voice"><button id="effectOriginal" aria-pressed="false">Original</button><button id="effectProcessed" aria-pressed="true">Processed</button></div><span class="small muted">Matched to the original level where possible</span></div>
+<div class="dialogActions"><button id="effectPreview" class="primary">Play preview</button><label class="small"><input id="effectBeat" type="checkbox" checked> With instrumental</label></div>
+<p class="small muted">Preview loops the trimmed take, including its effect tail. Preset and Amount changes restart the preview; Original/Processed switches in place. Mic monitoring stays dry.</p>
+<div class="featureBottom"><button id="effectDefault" class="subtle">Use for new takes on this beat</button><span id="effectSaveStatus" class="small muted" role="status">Saved</span></div></dialog>
+<dialog aria-labelledby="compareHeading" id="compareDialog" class="featureDialog"><div class="dialogHead"><div><span class="caps">FIND THE BETTER TAKE</span><h2 id="compareHeading">A/B comparison</h2></div><button data-close aria-label="Close comparison">✕</button></div><p class="muted">Same beat, same playhead. Switch without restarting.</p>
+<div class="comparisonChoice"><label for="compareSelectA">A</label><span class="selectControl"><select id="compareSelectA" aria-label="Take A"></select><svg class="chevronIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span><button id="compareA" class="primary" aria-pressed="false">Play A</button></div>
+<div class="comparisonChoice"><label for="compareSelectB">B</label><span class="selectControl"><select id="compareSelectB" aria-label="Take B"></select><svg class="chevronIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span><button id="compareB" class="primary" aria-pressed="false">Play B</button></div>
+<div class="compareProgress"><i id="compareProgress"></i></div><div id="compareRange" class="small muted"></div>
+<div class="dialogActions"><button id="comparePause" class="subtle">Pause</button><label class="small"><input id="compareBeat" type="checkbox" checked> With instrumental</label><label class="small"><input id="compareMatch" type="checkbox" checked> Match volume</label></div>
+<p id="compareHint" class="small muted">Loops both takes' time range. Song ticks, volumes and originals stay unchanged.</p></dialog>
+<dialog aria-labelledby="sectionTitle" id="sectionDialog" class="featureDialog"><div class="dialogHead"><h2 id="sectionTitle">Add section</h2><button data-close aria-label="Close section editor">✕</button></div><p id="sectionError" role="alert"></p><form id="sectionForm"><label class="field">Name<input id="sectionName" maxlength="60" required placeholder="Verse 1, Hook, Bridge…"></label><label class="field">Position (seconds)<input id="sectionPosition" type="number" min="0" step="0.001" required></label><div class="dialogActions"><button id="sectionSave" type="submit" class="primary">Save section</button><button id="sectionDelete" type="button">Delete section</button></div></form></dialog>
+<div id="recordLyricsSettingsPopover" class="quickPopover recordLyricsSettingsPopover" popover="manual" role="dialog" aria-labelledby="recordLyricsSettingsHeading"><div class="popoverHead"><strong id="recordLyricsSettingsHeading">Lyric appearance</strong><button data-popover-close aria-label="Close lyric appearance">✕</button></div><label class="field">Font<span class="selectControl"><select id="recordLyricsFont"><option value="system">Inter</option><option value="georgia">Georgia</option><option value="arial">Arial</option><option value="calibri">Calibri</option><option value="cambria">Cambria</option><option value="consolas">Consolas</option><option value="courier">Courier New</option><option value="times">Times New Roman</option><option value="trebuchet">Trebuchet MS</option><option value="verdana">Verdana</option></select><svg class="chevronIcon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></label><div class="fieldRow"><label class="field">Size<select id="recordLyricsFontSize"><option>12</option><option>13</option><option>14</option><option>15</option><option selected>16</option><option>17</option><option>18</option><option>19</option><option>20</option><option>21</option><option>22</option><option>23</option><option>24</option><option>25</option><option>26</option></select></label><label class="field">Spacing<select id="recordLyricsLineHeight"><option value="1.55">Compact</option><option value="1.8" selected>Comfortable</option><option value="2.05">Airy</option></select></label></div><label class="field">Lyric theme<span class="selectControl"><select id="recordLyricsTheme"><option value="auto">Follow app theme</option><option value="paper">Warm paper</option><option value="midnight">Midnight</option><option value="studio">Studio blue</option><option value="sage">Sage</option><option value="plum">Plum</option></select><svg class="chevronIcon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></label><label class="field inline"><input id="recordLyricsRuled" type="checkbox"> Show writing lines</label><label class="field inline"><input id="recordLyricsMargin" type="checkbox"> Show left margin guide</label><p class="small muted">Lines automatically follow the selected lyric theme. These choices apply in Studio and Write.</p></div>
+<dialog id="recordRhymeDialog" class="featureDialog recordRhymeDialog"><div class="dialogHead"><div><span class="caps">RHYMES FOR</span><h2 id="recordDrawerWord">—</h2></div><button id="closeRecordRhymes" aria-label="Close rhyme browser">✕</button></div><div id="recordRhymeLoading" class="rhymeLoading" hidden>Finding rhymes…</div><div id="recordRhymeTabs" class="rhymeTabs"><button data-record-rhyme-tab="perfect" aria-pressed="true">Perfect</button><button data-record-rhyme-tab="near">Near</button><button data-record-rhyme-tab="phrases">Phrases</button><button data-record-rhyme-tab="sounds">Sounds</button><button data-record-rhyme-tab="saved">Saved</button></div><div id="recordRhymeResults" class="rhymeResults recordRhymeResults"></div><div class="rhymeGroups"><span class="caps">MARK LINE</span><div id="recordRhymeGroupChoices"></div></div><div class="rhymeSources"><span class="small muted">More results</span><button data-rhyme-provider="rhymezone">RhymeZone ↗</button><button data-rhyme-provider="lazyjot">Lazyjot ↗</button><button data-rhyme-provider="rhymer">Rhymer ↗</button><button data-rhyme-provider="rappad">RapPad ↗</button></div><p class="small muted rhymeCredit">Grouped from shortest to longest. Results powered by Datamuse; only the selected word is searched.</p></dialog>
+<dialog id="writingVersionsDialog" class="featureDialog"><div class="dialogHead"><div><span class="caps">WRITING HISTORY</span><h2>Previous versions</h2></div><button data-close aria-label="Close writing history">✕</button></div><p class="muted">First Draft keeps periodic snapshots while you write. Restoring one also preserves your current draft.</p><div id="writingVersionsList" class="writingVersionsList"></div></dialog>
+<dialog aria-labelledby="exportHeading" id="exportDialog" class="featureDialog"><div class="dialogHead"><h2 id="exportHeading">Take it with you.</h2><button data-close aria-label="Close export">✕</button></div><p id="exportSummary" class="muted"></p><div id="exportLevel" class="exportLevel" role="status">Checking loudness and clipping…</div><button id="exportPhone" class="exportChoice phoneExportChoice"><strong><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg> Send to phone</strong><span>Scan a QR code, then download over your Wi-Fi. No phone app or account.</span></button><button id="exportDemo" class="exportChoice"><strong>Demo MP3 ↗</strong><span>Instrumental + ticked takes, with your presets. Ready for the car.</span></button><button id="exportProducer" class="exportChoice"><strong>Producer ZIP ↗</strong><span>Separate dry WAVs, trimmed and aligned. Import all files at 0:00.</span></button><label class="small"><input id="exportWithDemo" type="checkbox" checked> Include a reference MP3 in the ZIP</label><p class="small muted">WAVs: 48 kHz / 32-bit float, no effects or volume changes. The reference MP3 uses your mix and a safe overall level.</p></dialog>
+<dialog aria-labelledby="phoneShareHeading" id="phoneShareDialog" class="featureDialog phoneShareDialog"><div class="dialogHead"><div><span class="caps">LOCAL WI-FI</span><h2 id="phoneShareHeading">Scan with your phone.</h2></div><button id="phoneShareClose" aria-label="Stop sharing and close">✕</button></div><p id="phoneShareIntro" class="muted">Open your phone’s normal Camera, point it at the code, then open the link and tap <strong>Download MP3</strong>.</p><div class="phoneQr"><img id="phoneShareQr" alt="QR code for this local share"></div><label class="field phoneUrlField">Share link<input id="phoneShareUrl" readonly aria-label="Local share link"></label><p id="phoneShareStatus" class="phoneShareStatus" role="status">Waiting for your phone…</p><div class="phoneShareNotes"><span>✓ No phone app</span><span>✓ No cloud upload</span><span>✓ Expires in 15 minutes</span></div><p id="phoneShareFootnote" class="small muted">Both devices must be on the same Wi-Fi. Keep First Draft open until the MP3 finishes downloading. If Windows Firewall asks, allow access on private networks.</p><button id="phoneShareStop" class="subtle wide">Stop sharing</button></dialog>
+<dialog aria-labelledby="remoteStudioHeading" id="remoteStudioDialog" class="featureDialog phoneShareDialog remoteStudioDialog"><div class="dialogHead"><div><span class="caps" data-pair-help="pocket">FIRST DRAFT POCKET · ANDROID APP</span><span class="caps" data-pair-help="guest" hidden>FIRST DRAFT · BROWSER REMOTE</span><h2 id="remoteStudioHeading"><span data-pair-help="pocket">Scan once. Start creating.</span><span data-pair-help="guest" hidden>Control a practice track from your phone</span></h2></div><button id="remoteStudioClose" aria-label="Close pairing code">✕</button></div><p id="remoteStudioIntro" class="muted"><span data-pair-help="pocket">On the same Wi-Fi, scan with your Android camera to download First Draft Pocket. Once installed, use <strong>Scan desktop QR</strong> in the app to pair.</span><span data-pair-help="guest" hidden>Scan with your phone’s camera to open the remote in your browser.</span></p><div class="phoneQr"><img id="remoteStudioQr" alt="Scan to connect your phone"></div><label class="field phoneUrlField">Private pairing link<input id="remoteStudioUrl" readonly aria-label="Private pairing link"></label><button id="remoteStudioCopy" class="subtle wide">Copy pairing link</button><p id="remoteStudioStatus" class="phoneShareStatus" role="status">Preparing your direct connection…</p><div class="phoneShareNotes"><span data-pair-help="pocket">✓ Native Android app</span><span>✓ Direct Wi-Fi first</span><span id="remoteStudioFeature"><span data-pair-help="pocket">✓ Takes survive disconnects</span><span data-pair-help="guest" hidden>✓ Phone speaker and microphone</span></span></div><p id="remoteStudioFootnote" class="small muted"><span data-pair-help="pocket">Pair once on Wi-Fi. Keep this code private. Anyone with the link can access your beats, lyrics, takes and Stash. Stop sharing to revoke access.</span><span data-pair-help="guest" hidden>Keep First Draft open. Anyone with this code can control your practice track. Only share it with people you trust.</span></p><label class="small"><input type="checkbox" id="remoteStudioInternet"> Enable internet fallback for Studio</label><p class="small muted">Off by default. Enabling downloads the Cloudflare connector and makes this session reachable to anyone with its link. Turn it off to revoke internet access. </p><div class="remoteStudioActions"><button id="remoteStudioLogs" class="subtle">Open connection logs</button><button id="disconnectPocket" class="subtle">Stop sharing</button><button id="remoteStudioStop" class="subtle">Restart pairing code</button></div></dialog>
+<dialog id="inspoEditorDialog" class="hubDialog"><div class="dialogHead"><div><span class="caps">PRIVATE REFERENCE</span><h2 id="inspoEditorHeading">Add inspiration</h2></div><button data-close>✕</button></div><form id="inspoForm"><div class="fieldRow"><label class="field">Artist<input id="inspoArtistInput" maxlength="200"></label><label class="field">Song<input id="inspoTitleInput" maxlength="300"></label></div><div class="fieldRow"><label class="field">Album<input id="inspoAlbumInput" maxlength="300"></label><label class="field shortField">Year<input id="inspoYearInput" type="number" min="1000" max="3000"></label></div><label class="field">Featuring<input id="inspoFeaturedInput" maxlength="300" placeholder="AZ &amp; Olu Dara"></label><label class="field">Producer / credits<input id="inspoProducerInput" maxlength="300"></label><label class="field coverField">Cover image<input id="inspoCoverInput" type="file" accept="image/jpeg,image/png"><small>JPG or PNG, up to 20 MB.</small></label><label class="field coverField">Practice audio<input id="inspoAudioInput" type="file" accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.wma,.aif,.aiff"><small>Optional. Audio tags fill blank details when available.</small></label><label class="field">Lyrics<textarea id="inspoLyricsInput" rows="14" maxlength="250000" placeholder="Paste lyrics you are allowed to keep here…"></textarea></label><label class="field">Your notes<textarea id="inspoNotesInput" rows="4" maxlength="50000" placeholder="Flow, structure, rhyme choices, production details…"></textarea></label><label class="field">Tags<input id="inspoTagsInput" placeholder="storytelling, hook, cadence"></label><label class="inline"><input id="inspoFavouriteInput" type="checkbox"> Favourite</label><div class="dialogActions"><button id="deleteInspo" type="button" class="dangerText">Delete</button><button id="saveInspo" type="submit" class="inspoPrimary">Save reference</button></div></form></dialog>
+<dialog id="inspoLineDialog" class="hubDialog compactDialog"><div class="dialogHead"><div><span class="caps">LYRIC LINE</span><h2 id="inspoLineHeading">Study this line</h2></div><button data-close>✕</button></div><label class="field">Syllable count<select id="inspoLineSyllables"><option value="">Not set</option></select></label><label class="field">Your note<textarea id="inspoLineNote" rows="5" maxlength="2000" placeholder="Delivery, emphasis, rhyme, breath…"></textarea></label><div class="dialogActions"><button id="clearInspoLine" type="button">Clear</button><button id="saveInspoLine" class="inspoPrimary">Save line note</button></div></dialog>
+<div id="takeMenu" class="takeMenu" role="menu" aria-label="Recording options" hidden><button id="menuAddLyrics" role="menuitem">Add lyrics</button><button id="menuAssignLyrics" role="menuitem">Assign lyrics…</button><button id="menuDuplicateTake" class="duplicateAction" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg>Duplicate</button><button id="menuEffects" role="menuitem">Voice preset…</button><button id="menuCompare" role="menuitem">Compare takes…</button><button id="menuTakeDetails" role="menuitem">Take details &amp; timing…</button><div class="menuDivider" role="separator"></div><button id="menuTrashTake" class="trashAction" role="menuitem"><svg id="menuTrashIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg><svg id="menuRestoreIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" hidden><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg><span id="menuTrashLabel">Move to trash</span></button></div>
+<div id="syllablePicker" class="lyricPopup" role="dialog" aria-label="Set syllable target" hidden><div class="pickerHeading"><strong>Syllables</strong><span id="syllableLine" class="muted small"></span></div><p>Your target, set by you.</p><div id="syllableChoices" class="syllableChoices"></div><button id="clearSyllables" class="wide">Clear target</button></div>
+<div id="wordMenu" class="takeMenu wordMenu" role="menu" aria-label="Word options" hidden><button id="stashPassage" role="menuitem" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4q0-1.5 1.5-1.5h8q1.5 0 1.5 1.5v13.5L10 14l-5.5 3.5Z"/></svg><span>Stash line</span></button><div id="stashDivider" class="menuDivider" role="separator" hidden></div><span id="rhymeWord" class="rhymeWord"></span><button id="lookupInside" role="menuitem">Find rhymes here</button><div class="menuDivider" role="separator"></div><button id="lookupRhyme" data-rhyme-provider="rhymezone" role="menuitem">RhymeZone ↗</button><button data-rhyme-provider="lazyjot" role="menuitem">Lazyjot ↗</button><button data-rhyme-provider="rhymer" role="menuitem">Rhymer ↗</button><button data-rhyme-provider="rappad" role="menuitem">RapPad ↗</button></div>
+<div id="writingSectionMenu" class="writingQuickMenu" hidden><span class="caps">ADD LYRIC SECTION</span><button data-writing-section="Intro">Intro <small>4 bars</small></button><button data-writing-section="Verse">Verse <small>16 bars</small></button><button data-writing-section="Pre Hook">Pre-hook <small>8 bars</small></button><button data-writing-section="Hook">Hook <small>8 bars</small></button><button data-writing-section="Bridge">Bridge <small>8 bars</small></button><button data-writing-section="Outro">Outro <small>4 bars</small></button><p>Tip: type <kbd>/verse</kbd> and press Enter.</p></div>
+<form id="alternativeQuick" class="writingQuickMenu alternativeQuick" hidden><label><span class="caps">ALTERNATIVE LINE</span><input id="alternativeText" maxlength="500" placeholder="Write another version…"></label><div><button type="button" id="cancelAlternative">Cancel</button><button type="submit" class="primary">Add alternative</button></div></form>
+<div id="themesPopover" class="quickPopover" popover="manual" role="dialog" aria-labelledby="themesHeading">
+ <div class="popoverHead"><strong id="themesHeading">Make it your space.</strong><button data-popover-close aria-label="Close themes">✕</button></div>
+ <div id="themeChoices" class="themeChoices" role="radiogroup" aria-label="Interface theme"></div>
+ <label class="field">Waveform style<span class="selectControl"><select id="waveformStyle"><option value="theme">Theme default</option><option value="solid">Solid silhouette</option><option value="bars">Rounded bars</option><option value="outline">Fine outline</option></select><svg class="chevronIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></label>
+ <p id="appearanceStatus" class="popoverStatus" role="status">Saved on this computer.</p>
+</div>
+<div id="devicesPopover" class="quickPopover" popover="manual" role="dialog" aria-labelledby="devicesHeading">
+ <div class="popoverHead"><div class="popoverTitle"><span class="popoverIcon" aria-hidden="true">♫</span><strong id="devicesHeading">Audio devices</strong></div><button data-popover-close aria-label="Close audio devices">✕</button></div>
+ <p class="popoverFootnote">Changes take effect immediately and stop playback.</p>
+ <label class="field">Microphone<span class="selectControl"><select id="quickInputDevice"></select><svg class="chevronIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></label>
+ <label class="field">Playback device<span class="selectControl"><select id="quickOutputDevice"></select><svg class="chevronIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></label>
+ <div class="dialogActions"><button id="quickRefreshDevices" class="subtle">Refresh devices</button></div>
+ <p id="quickDeviceStatus" class="popoverStatus" role="status">Use headphones to keep the beat out of your mic.</p>
+</div>
+<dialog id="writingManager" aria-labelledby="writingManagerTitle">
+ <div class="dialogHead"><h2 id="writingManagerTitle">Select writings</h2><button data-close aria-label="Close">✕</button></div>
+ <input type="search" id="manageSearch" placeholder="Search titles and lyrics…" aria-label="Search titles and lyrics">
+ <div class="writingActions">
+  <button id="pickAllWritings">Select all</button>
+  <button id="clearWritings">Clear selection</button>
+  <label><input type="checkbox" id="blankWritings"> Blank lyrics only</label>
+ </div>
+ <div id="writingChoices"></div>
+ <div class="writingActions">
+  <span id="writingSelectionCount" role="status"></span>
+  <button data-close>Cancel</button>
+  <button id="deleteWritings" disabled>Delete selected</button>
+ </div>
+</dialog>
+<section id="stashDrawer" aria-label="Stash · saved lines from all songs" hidden>
+ <div class="stashTools">
+  <label class="stashSearch"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5.4"/><path d="m12 12 5 5"/></svg><input id="stashSearch" type="search" placeholder="Search lines, song or BPM" aria-label="Search Stash by lyric, writing, beat or BPM" autocomplete="off"></label>
+  <button type="button" id="stashNear" aria-pressed="false" hidden></button>
+  <button type="button" id="stashQuick" aria-label="Write straight into Stash" aria-expanded="false" title="Write straight into Stash">＋</button>
+  <button type="button" id="stashClose" aria-label="Close Stash" title="Close Stash (Esc)">×</button>
+ </div>
+ <form id="stashForm" hidden><textarea id="stashIdea" rows="2" maxlength="500000" aria-label="New Stash lyrics" placeholder="Write a line or two…"></textarea><button type="submit">Stash</button></form>
+ <div id="stashList" aria-label="Saved passages"></div>
+</section>
+<div id="toast" role="status" hidden></div><script src="timeline-view.js?v=studio5"></script><script src="space-gesture.js?v=studio4"></script><script src="lyrics-model.js"></script><script src="writing-model.js"></script><script src="writing-editor.js?v=stash2"></script><script src="lyrics-ui.js?v=stash2"></script><script src="workflow-model.js"></script><script src="appearance-model.js"></script><script src="waveform-view.js"></script><script src="diagnostics.js?v=studio4"></script><script src="record-timeline.js?v=studio7"></script><script src="stash-model.js?v=2"></script><script src="app.js?v=studio18"></script><script src="stash.js?v=2"></script><script src="beat-styles.js?v=2"></script><script src="writing-manager.js?v=studio4"></script><script src="library-model.js?v=1"></script><script src="library-art.js?v=1"></script><script src="library-views.js?v=1"></script><script src="library.js?v=studio5"></script><script src="features.js?v=studio5"></script><script src="appearance.js?v=studio2"></script><script src="creative-hubs.js?v=studio6"></script><script src="record-tools.js?v=studio4"></script><script src="studio-home.js?v=studio5"></script><script src="primary-navigation.js?v=studio8"></script><script src="project-tools.js?v=studio6"></script><script src="studio-settings.js?v=studio8"></script></body></html>

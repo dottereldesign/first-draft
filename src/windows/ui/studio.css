@@ -1,0 +1,469 @@
+/* Two playback cursors share one device clock. Keep the take cursor
+   clipped to the timeline column, regardless of the label breakpoint. */
+#takes{position:relative}
+.takeCursors{position:absolute;inset:0;pointer-events:none;z-index:4}
+.cursorTrack{grid-column:2;position:relative;margin-right:17px;overflow:hidden}
+.playhead{left:0;width:2px;border:0;background:var(--sage);will-change:transform}
+#recordWorkspace .lane{background-image:var(--beat-grid,none);background-position-x:var(--beat-origin,0px)}
+#liveClip{width:100%;transform:scaleX(0);transform-origin:left center;will-change:transform}
+#recordWorkspace .timelineTools{flex-wrap:wrap;height:auto;min-height:38px;gap:9px}
+#recordWorkspace .timelineTools label{white-space:nowrap}
+#zoomValue{min-width:34px}
+
+/* Settings */
+#settingsDialog{width:min(1010px,94vw);height:min(760px,91vh);max-width:94vw;max-height:91vh;padding:0;overflow:hidden;background:var(--panel)}
+#settingsDialog[open]{display:flex;flex-direction:column}
+#settingsDialog .studioDialogHead{cursor:grab;user-select:none;touch-action:none}
+#settingsDialog .studioDialogHead:active{cursor:grabbing}
+#settingsTitle::before{content:'⠿';color:var(--muted);margin-right:10px}
+#settingsDialog.liveWave{box-shadow:none}
+#settingsDialog.liveWave::backdrop{
+ clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,
+  var(--wave-left) var(--wave-top),var(--wave-right) var(--wave-top),
+  var(--wave-right) var(--wave-bottom),var(--wave-left) var(--wave-bottom),
+  var(--wave-left) var(--wave-top),0 0)
+}
+#settingsDialog.liveWave .settingsContent{padding:12px 18px}
+#settingsDialog.liveWave [data-page="waveform"]>p{display:none}
+#settingsDialog.liveWave .studioBlock{margin:8px 0;padding:10px}
+#settingsDialog.liveWave #beatLooks{gap:6px}
+#settingsDialog.liveWave #wavePlay svg{width:20px;height:20px;fill:currentColor}
+#settingsDialog [hidden]{display:none!important}
+#settingsDialog .studioDialogHead{display:flex;align-items:center;gap:14px;padding:12px 20px 12px 24px;border-bottom:1px solid var(--line);background:var(--surface);flex-shrink:0}
+#settingsDialog h2,#settingsDialog h3{margin:0;font-weight:600;letter-spacing:-.02em}
+#settingsDialog h2{font-size:22px}
+#settingsDialog .studioDialogHead h2{margin-right:auto;font-size:17px}
+#settingsDialog h3{font-size:14px}
+#settingsDialog p{font-size:13px;color:var(--muted);margin:8px 0 18px;line-height:1.55}
+#settingsDialog p:empty{display:none}
+#settingsDialog .settingsClose{font-size:16px;color:var(--muted)}
+.settingsFrame{display:grid;grid-template-columns:205px minmax(0,1fr);flex:1;min-height:0}
+.settingsNav{border-right:1px solid var(--line);display:flex;flex-direction:column;gap:3px;padding:16px 12px;background:var(--sunken);overflow:auto}
+.settingsNav>button{min-height:38px;text-align:left;padding:8px 13px;color:var(--muted);font-weight:500}
+.settingsNav>button[aria-current]{background:var(--selected);color:var(--text)}
+.settingsNav>button:hover{color:var(--text)}
+.settingsNav>.caps{margin:10px 12px 7px;color:var(--muted)}
+.settingsNav>.caps:not(:first-child){margin-top:24px}
+.settingsFoot{margin-top:auto;padding:24px 8px 6px;font-size:12px;color:var(--muted)}
+.settingsContent{min-width:0;overflow:auto;padding:24px 26px;scrollbar-gutter:stable}
+#settingsDialog .field{margin:10px 0 16px;font-size:13px}
+#settingsDialog .field:first-child{margin-top:0}
+#settingsDialog .field select,#settingsDialog .field textarea{width:100%;padding:10px 12px;background:var(--sunken);border:1px solid var(--line);border-radius:6px}
+#settingsDialog textarea{resize:vertical;min-height:108px}
+#settingsDialog .studioOutline{border:1px solid var(--strong-line)}
+#settingsDialog .studioLink{color:var(--sage)}
+#settingsDialog button{min-height:34px}
+#settingsDialog kbd{font-size:11px;line-height:1.5;padding:2px 6px;border-radius:4px;border:1px solid var(--strong-line);background:var(--panel);color:var(--text)}
+#settingsDialog .studioPageTitle,.studioChoice,.studioActions,.studioFact{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#settingsDialog .studioActions{justify-content:flex-start;flex-wrap:wrap}
+#settingsDialog .studioActions button{font-size:12px}
+#settingsDialog .studioActions select,.studioChoice select,#settingsDialog #offsetMs{padding:8px 10px;border:1px solid var(--strong-line);background:var(--sunken);border-radius:6px}
+#settingsDialog #offsetMs{width:100px}
+.studioOption,.studioChoice{display:flex;align-items:flex-start;gap:12px;padding:15px 0;font-weight:550;cursor:pointer}
+.studioOption input{margin-top:4px;flex-shrink:0}
+.studioChoice{align-items:center}
+.studioOption small,.studioChoice small,.eventRow small,.healthTile small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:4px}
+.studioBlock,.healthTile{padding:16px 18px;background:var(--surface);border:1px solid var(--line);border-radius:10px;margin:14px 0}
+.studioBlock>.studioOption{border-top:1px solid var(--line)}
+.studioBlock>.studioChoice{padding-top:4px}
+.studioBlock summary{cursor:pointer;font-weight:550}
+#timingStatus:empty{display:none}
+#takeTiming .studioActions{flex-wrap:wrap;justify-content:flex-start;gap:7px}
+#takeTiming button{font-size:12px;padding:7px 10px}
+#takeOffset{width:80px;padding:6px;border:1px solid var(--strong-line);border-radius:6px;background:var(--sunken);color:inherit}
+#takeTiming p{margin:10px 0}
+#takeTiming .primary{margin-left:auto}
+.keyList{display:grid;grid-template-columns:155px 1fr;line-height:1.7;margin:12px 0}
+.keyList>dt,.keyList>dd{border-top:1px solid var(--line);margin:0;padding:12px 0}
+.keyList>dd{color:var(--muted)}
+.healthTiles,.healthColumns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.healthColumns{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
+.healthTile,.healthColumns .studioBlock{margin:0;padding:14px}
+.healthTile span,.healthTile small{color:var(--muted);font-size:12px}
+.healthTile strong{display:block;font-size:21px;font-weight:550;margin-top:4px;letter-spacing:-.02em}
+.healthTile:nth-child(-n+2) strong{color:var(--sage)}
+#settingsDialog .attention strong,#settingsDialog .issueText,#settingsDialog .error{color:var(--red)}
+#settingsDialog .studioBlock h3{margin:0 0 9px}
+#settingsDialog .studioPageTitle h3{margin-bottom:0}
+.studioFact,.operationRow,.eventRow{font-variant-numeric:tabular-nums;font-size:12px}
+.studioFact{color:var(--muted);padding:5px 0}
+.studioFact strong{font-weight:550;color:var(--text);white-space:nowrap}
+.operationRow,.eventRow{display:grid;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.operationRow{grid-template-columns:2fr .55fr 1fr .85fr 1fr;text-align:right}
+.operationRow.heading{border:0;color:var(--muted);font-size:11px}
+.operationRow span:first-child{text-align:left}
+.operationRow i{height:2px;display:block;background:var(--sage);margin-top:5px}
+.eventRow{grid-template-columns:104px 60px 1fr 70px;min-height:44px}
+.eventRow time,.eventRow span:last-child{color:var(--muted)}
+.eventRow span:last-child{text-align:right}
+.eventRow strong{font-weight:500}
+.eventType{font-size:11px;padding:3px 5px;border-radius:4px;background:var(--hover);text-align:center}
+.eventType.error,.eventType.slow,.eventType.warning{color:var(--red);background:color-mix(in srgb,var(--red) 10%,transparent)}
+.eventType.marker{color:var(--sage);background:var(--soft-fill)}
+#studioEvents{margin-top:18px}
+#signalPath{display:flex;align-items:stretch;gap:18px;margin:12px 0}
+#signalPath>div{position:relative;flex:1;text-align:center;padding:14px 4px;border:1px solid var(--line);background:var(--sunken);border-radius:8px}
+#signalPath>div:not(:last-child)::after{content:'→';position:absolute;left:calc(100% + 1px);width:18px;top:50%;transform:translateY(-50%);color:var(--sage)}
+#signalPath strong,#signalPath span{display:block}
+#signalPath span{font-size:11px;color:var(--muted);margin-top:4px}
+#reportJson{max-height:320px;overflow:auto;background:var(--sunken);padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px}
+#diagnosticStatus{margin-bottom:14px;border:1px solid var(--line);padding:10px 14px;border-radius:7px;background:var(--soft-fill);color:var(--sage)}
+#diagnosticFreshness,#recordPrefStatus{font-size:12px;color:var(--muted)}
+#settingsDialog #reportStatus{color:var(--sage);overflow-wrap:anywhere;margin-bottom:0}
+@media(max-width:1050px),(max-height:720px){
+ .settingsFrame{grid-template-columns:178px minmax(0,1fr)}
+ .settingsNav{padding:10px}
+ .settingsNav>.caps{margin-top:6px}
+ .settingsNav>.caps:not(:first-child){margin-top:14px}
+ .settingsContent{padding:18px}
+ .settingsFoot{padding-top:14px}
+ .healthTile,.healthColumns .studioBlock{padding:11px}
+ .studioBlock{padding:12px 14px}
+}
+
+/* Leave room for editing. The navigation stays centred on its own row. */
+#settingsDialog .studioDialogHead{height:60px;min-height:0}
+#settingsDialog h3{color:var(--text)}
+body>header{height:54px;min-height:0;padding:6px 20px}
+body .brand img{height:36px;width:36px}
+body .brand{font-size:17px}
+body .studioToolbar{flex-shrink:0;padding:5px 20px;min-height:0;height:54px}
+body .modeSwitch{padding:3px;border-radius:10px;gap:3px}
+body .modeSwitch button{padding:7px 15px;min-height:35px;gap:8px;border-radius:7px}
+body .modeSwitch svg{height:18px;width:18px}
+body .projectbar{padding:10px 20px;min-height:0;gap:10px}
+body .projectbar h1{font-size:20px;line-height:1.25}
+body .projectheading{min-width:0}
+body #projectMeta{margin-top:3px;font-size:11px}
+.recordView .transport{padding:9px 20px;gap:8px}
+.recordView .transport .transportButton{width:38px;height:38px;min-height:38px;padding:7px}
+.recordView .transport .transportButton svg{width:22px;height:22px}
+.recordView .transport .timeblock{min-width:155px}
+.recordView .transport label{font-size:12px}
+.recordView .transport #recordButton{position:relative;min-height:42px;min-width:194px;justify-content:center;overflow:hidden;gap:10px;font-size:15px;padding:9px 15px;touch-action:none;user-select:none;border-color:color-mix(in srgb,var(--red) 44%,var(--line));background:color-mix(in srgb,var(--red) 7%,var(--panel))}
+.recordView #recordButton i{width:14px;height:14px}
+.recordView .transport #recordButton:hover,.recordView #recordButton:is([data-phase=pending],[data-phase=starting]){border-color:var(--red);background:color-mix(in srgb,var(--red) 18%,var(--panel))}
+.recordView .transport #recordButton[data-phase=recording]{background:#ac3546;color:white;border-color:#ea6877}
+.recordView #recordButton[data-phase=recording] i{border-radius:3px;background:#fff}
+.recordView #recordButton[data-phase=saving] i{background:var(--sage)}
+body>footer{padding:6px 18px;min-height:40px}
+.recordView #micStatus{max-width:205px;overflow:hidden;text-overflow:ellipsis;cursor:pointer;white-space:nowrap}
+.deviceOffline{color:var(--red)!important}
+.recordView #devicesButton.deviceOffline{border:1px solid var(--red)}
+#recordWorkspace:not(.no-lyrics){grid-template-columns:minmax(0,1fr) 8px clamp(320px,var(--record-lyrics-width),max(320px,100% - 600px))}
+#recordWorkspace .timeline{container:tracks / inline-size;overscroll-behavior:contain}
+#recordWorkspace .pinned{padding:10px 0 0}
+#recordWorkspace .overview{height:32px;margin:0 16px}
+#recordWorkspace .timelineTools{padding:4px 16px;min-height:36px}
+#recordWorkspace .timelineTools>span{font-size:11px}
+#recordWorkspace .timelineTools label{gap:5px;font-size:11px}
+#recordWorkspace .timelineTools #fit{min-height:24px;padding:3px 7px}
+#recordWorkspace .gridrow{grid-template-columns:198px minmax(0,1fr)}
+#recordWorkspace .beatrow,#recordWorkspace .beatlane{height:58px}
+#ruler{overflow:hidden}
+.rulerTicks{position:absolute;inset:0;pointer-events:none}
+#beatWave,.rulerTicks{will-change:transform}
+#recordWorkspace .sectionStrip{padding:5px 14px;gap:10px;align-items:center}
+#recordWorkspace .sectionStrip>.caps{padding:0}
+#recordWorkspace .sectionList{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+#recordWorkspace #addSection{min-width:0;padding:5px 9px;font-size:12px;min-height:28px;gap:6px;background:transparent;border-radius:5px}
+#recordWorkspace #addSection svg{width:15px;height:15px}
+#recordWorkspace .filters{padding:5px 10px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+#recordWorkspace .filters .performerFilter[hidden]{display:none}
+#recordWorkspace .bulkActions{gap:3px;margin-inline:4px}
+#recordWorkspace .bulkActions button{border:1px solid var(--line);background:var(--surface)}
+#recordWorkspace .bulkActions button:hover{background:var(--hover)}
+#recordWorkspace .bulkActions button:last-child{color:var(--red)}
+/* Each take has a fixed height. Keep the row available to keyboard and
+   scrolling while Chromium skips layout and paint of distant controls. */
+#recordWorkspace .takeRow{height:59px;content-visibility:auto}
+#recordWorkspace .takeRow.selected{background:var(--selection)}
+#recordWorkspace .takeLabel{grid-template-columns:18px minmax(0,1fr);padding:5px 8px 5px 10px}
+#recordWorkspace .takeMeta{gap:3px;height:22px}
+#recordWorkspace .takeMeta button{min-height:22px;min-width:20px;padding:0 3px;flex-shrink:0}
+#recordWorkspace .takeMeta .takeListen{font-size:10px;color:var(--text)}
+#recordWorkspace .takeMeta .takeInclude{border-color:var(--line);background:var(--soft-fill);box-shadow:none;color:var(--muted)}
+#recordWorkspace .takeMeta .takeInclude.included{background:color-mix(in srgb,var(--sage) 14%,var(--panel));border-color:var(--sage);color:var(--sage)}
+#recordWorkspace .takeMeta span{overflow:hidden;text-overflow:ellipsis}
+#recordWorkspace .takeMeta button:last-child{margin-left:auto}
+#recordWorkspace .takeMeta:has(.takeClean) span{display:none}
+#recordWorkspace .takeLane{height:58px}
+/* Leave a clickable centre even when a short take is zoomed out. */
+#recordWorkspace .clip .trim{width:min(9px,calc(25% + 1px))}
+#recordWorkspace .clip[aria-pressed="true"]{border-color:var(--sage);box-shadow:inset 0 0 0 1px var(--sage);background:var(--accent-wash)}
+#recordWorkspace .recordingRow{background:color-mix(in srgb,var(--red) 7%,var(--panel))}
+#recordWorkspace .recordingRow .tracklabel strong{color:var(--red)}
+#recordWorkspace .recordLyricsPanel{padding:9px 0 0;min-width:0}
+#recordWorkspace .recordLyricsHead{margin-bottom:6px}
+.lyricsNameRow{container:lyrics-name / inline-size;display:flex;align-items:center;gap:8px;min-width:0}
+.lyricsNameRow>.writingTitle,#recordWorkspace .lyricsNameRow>.selectControl{flex:1;min-width:0;width:auto}
+#themesButton,.lyricsNameRow>button{--sage:var(--logo-green);--accent-wash:color-mix(in srgb,var(--logo-green) 12%,transparent)}
+:root[data-theme="paper"] #themesButton[aria-expanded=true],:root[data-theme="paper"] .lyricsNameRow>button{background:var(--logo-green);color:var(--on-logo-green)}
+.lyricsNameRow>button{flex:none;color:var(--sage);background:var(--accent-wash);font-size:13px;font-weight:600;padding:6px 12px;border:1px solid currentColor}
+.lyricsNameRow>button:hover{background:var(--logo-green);color:var(--on-logo-green)}
+#recordWorkspace #lyricSelect{width:100%;min-width:0;text-overflow:ellipsis}
+#recordWorkspace .recordLyricsPanel select{max-width:100%}
+@container lyrics-name (max-width:365px){
+ .lyricsNameRow>button{font-size:12px;padding-inline:6px}
+ #recordWorkspace #lyricSelect{font-size:12px;padding-inline:6px 24px}
+}
+#lyricsBpmDialog{width:min(400px,92vw)}
+#lyricsBpmName{display:block;overflow-wrap:anywhere;max-height:4.5em;overflow:auto;margin:3px 0 8px;font-size:15px}
+#lyricsBpmUseBeat{width:100%;border:1px solid color-mix(in srgb,var(--play-ink) 60%,var(--line));background:color-mix(in srgb,var(--play-ink) 9%,transparent);color:var(--play-ink);font-weight:620;padding:10px}
+#lyricsBpmUseBeat:hover,#lyricsBpmSave{color:var(--on-logo-green);background:var(--logo-green);font-weight:650}
+#lyricsBpmSave:hover{filter:brightness(1.08)}
+#lyricsBpmInput{font-size:17px;font-weight:580;font-variant-numeric:tabular-nums}
+#recordWorkspace .recordLyricMeta{min-height:20px;margin-top:4px}
+#recordWorkspace .recordPassageHint{margin-bottom:7px}
+#recordWorkspace .recordWritingToolbar{padding:3px}
+#recordWorkspace .recordWritingToolbar button{width:auto;min-width:26px;min-height:27px;height:27px;padding:4px 7px;font-size:11px;margin:0}
+#recordWorkspace .recordWritingPaper{min-height:74px;display:flex;flex-direction:column}
+#recordWritingSurface{flex:1;min-height:0}
+#recordWritingSurface .alternativeStack{display:none}
+#lineAlts{position:relative;z-index:2;flex:none;background:var(--lyric-paper,var(--panel));color:var(--lyric-text,var(--text));border-top:1px solid var(--lyric-rule,var(--line));font-size:13px}
+#lineAlts:has(#altBody:not([hidden])){height:min(158px,45%);min-height:98px;display:flex;flex-direction:column}
+#lineAlts button{min-height:24px;padding:2px 6px;font-size:12px;color:inherit}
+#lineAlts button:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+#lineAlts #altHeader{width:100%;display:flex;align-items:center;gap:8px;padding:5px 10px;min-height:30px;background:color-mix(in srgb,currentColor 6%,transparent)}
+#altHeader strong{letter-spacing:1px;font-size:11px}
+#altLine{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
+#altTarget{font-variant-numeric:tabular-nums}
+#altBody:not([hidden]){display:flex;flex-direction:column;min-height:0;flex:1}
+#altList{overflow:auto;flex:1;min-height:0}
+.altRow,#altForm{display:flex;gap:3px;align-items:center;padding-right:7px;min-height:28px}
+.altValue{flex:1;min-width:0;overflow-wrap:anywhere;padding:4px 0;white-space:pre-wrap}
+.altNumber,#altCount{width:46px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+#altForm{padding-block:4px;border-top:1px solid var(--lyric-rule,var(--line))}
+#lineAlts #altInput{flex:1;min-width:0;padding:5px 6px;font-size:13px;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 23%,transparent);border-radius:5px}
+#altInput::placeholder{color:inherit;opacity:.65}
+#lineAlts #altAdd{background:var(--logo-green);color:var(--on-logo-green);font-weight:650;padding-inline:10px}
+@media(max-height:760px){
+ #recordWorkspace .recordWritingPaper{min-height:142px}
+ #recordWorkspace .recordLyricMeta:has(#clearPassage[hidden])+#passageHint{display:none}
+ #recordWorkspace .recordWritingToolbar{margin-top:3px}
+}
+#recordWorkspace .recordSaveDock{padding:6px 10px}
+.countStyles{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;color:var(--muted);font-size:12px}
+.countStyles strong{margin-left:6px;color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.countStyles button{display:grid;place-items:center;width:36px;height:28px;min-height:28px;padding:0;font-size:21px;line-height:1;color:var(--text);border:1px solid var(--line);border-radius:6px}
+.countStyles button:hover{background:var(--hover)}
+/* CodeMirror measures line boxes without margins. Keep the heading spacing
+   inside the line and pin counts to the first visual row of wrapped lyrics. */
+#recordWritingPaper .cm-sectionLine{margin-block:0!important}
+#recordWritingPaper .writerGutterRow{height:1lh;box-sizing:border-box;padding:0 0 0 6px}
+#recordWritingPaper .writerSyllables{
+ display:grid;place-items:center;width:28px;min-height:0;height:calc(100% - 2px);max-height:25px;
+ font:750 clamp(13px,var(--writer-size),17px)/1 Inter,sans-serif!important;
+ opacity:1;color:var(--count-ink,var(--lyric-text,var(--text)));background:var(--count-bg,transparent);
+ border-radius:var(--count-radius,5px)!important;font-variant-numeric:tabular-nums
+}
+#recordWritingPaper .writerSyllables:disabled{visibility:hidden}
+#recordWritingPaper .writerSyllables:is(:hover,:focus-visible){outline:1px solid var(--lyric-text,var(--text));outline-offset:1px;cursor:pointer}
+#recordWritingPaper[data-count-style=lime]{--count-ink:var(--on-logo-green);--count-bg:var(--logo-green)}
+#recordWritingPaper[data-count-style=sky]{--count-ink:#092847;--count-bg:#83ddff;--count-radius:20px}
+#recordWritingPaper[data-count-style=circle]{--count-ink:white;--count-bg:#6541c9;--count-radius:50%}
+#recordWritingPaper[data-count-style=circle] .writerSyllables{width:auto;min-width:2ch;aspect-ratio:1}
+#recordWritingPaper[data-count-style=outline] .writerSyllables{box-shadow:inset 0 0 0 1px currentColor}
+#recordWritingPaper[data-count-style=sunrise]{--count-ink:#2b1500;--count-bg:linear-gradient(120deg,#ffe682,#ff9851);--count-radius:2px}
+#recordWritingPaper[data-count-style=violet]{--count-ink:#ecdfff;--count-bg:#341b52}
+#recordWritingPaper[data-count-style=violet] .writerSyllables{box-shadow:inset 3px 0 #bd8fff}
+#recordWritingPaper[data-count-style=underline] .writerSyllables{box-shadow:inset 0 -2px #28a7ed;border-radius:0!important}
+#recordWritingPaper[data-count-style=neon]{--count-ink:#74ff4a;--count-bg:#09220e;--count-radius:20px}
+#recordWritingPaper[data-count-style=contrast]{--count-ink:#000;--count-bg:#fff;--count-radius:1px}
+#recordWritingPaper[data-count-style=contrast] .writerSyllables{font-weight:900!important;box-shadow:0 0 0 1px #111}
+#recordWorkspace .recordLyricsSave{font-size:16px;line-height:20px;height:32px;min-height:32px;padding:5px 12px}
+@container tracks (max-width:865px){
+ #recordWorkspace .timelineTools>span{display:none}
+ #recordWorkspace .timelineTools{gap:6px}
+ #recordWorkspace .filters button{padding-inline:7px}
+}
+@container tracks (max-width:690px){
+ #recordWorkspace .gridrow{grid-template-columns:176px minmax(0,1fr)}
+ #recordWorkspace .takeLabel{padding-inline:5px}
+ #recordWorkspace .takeMeta{gap:1px}
+ #recordWorkspace .timelineTools input[type=range]{width:62px}
+ #recordWorkspace .filters button{padding-inline:5px;font-size:11px}
+ #recordWorkspace .timelineTools{padding-inline:10px}
+ #recordWorkspace .filters .performerFilter{width:108px;min-width:108px}
+}
+@media(max-height:750px){
+ body>header{height:44px}
+ body .brand img{width:31px;height:31px}
+ body .studioToolbar{height:47px;padding-block:3px}
+ body .modeSwitch button{min-height:32px;padding-block:5px}
+ body .projectbar{padding-block:6px}
+ body .projectbar h1{font-size:17px}
+ .recordView .transport{padding-block:6px}
+ body>footer{padding-block:4px}
+ #recordWorkspace .pinned{padding-top:0}
+ #recordWorkspace .overview{display:none}
+ #recordWorkspace .sectionStrip{padding-block:3px}
+ #recordWorkspace .beatlane,#recordWorkspace .beatrow{height:46px}
+ #recordWorkspace .takeRow,#recordWorkspace .takeLane{height:54px}
+ #recordWorkspace .filters{padding-block:3px}
+ #recordWorkspace .recordWritingToolbar{margin-bottom:5px}
+}
+@media(max-width:1120px){
+ .recordView .transport{padding-inline:12px;gap:5px}
+ .recordView .transport label{font-size:11px}
+ .recordView .transport .timeblock{min-width:135px}
+ .recordView .transport #recordButton{min-width:175px;padding-inline:9px;font-size:14px}
+ body .studioToolbar{padding-inline:14px}
+ body .modeSwitch button{padding-inline:10px;min-width:82px}
+ .recordView #keepRecent{font-size:11px;padding-inline:4px}
+ body .projectbar{gap:6px;padding-inline:14px}
+}
+
+body>header{grid-template-rows:minmax(0,1fr);align-items:center}
+body>header #shareCodes{width:auto;min-width:0;padding-inline:9px;overflow:visible}
+body>header .headerEnd{gap:8px}
+body>header .brand{padding-block:0;min-height:0;height:auto}
+body>header .headerStart,body>header .headerEnd{height:100%;min-height:0}
+body .headerEnd>.profileButton{min-height:30px;padding-block:5px}
+body>header .headerStart #brandHome.brand span{display:inline}
+body .studioTools{min-width:0}
+.sharePanel .recordRemoteQr:has(img:not([src])){display:none}
+.sharePanel #recordRemoteDock:has(img:not([src])){height:auto;min-height:0}
+.sharePanel #recordRemoteDock:has(img:not([src])) button{height:auto;min-height:60px}
+.sharePanel #recordRemoteDock:has(img:not([src])) small{color:var(--sage)}
+.remoteStudioActions{flex-wrap:wrap}
+.recordView.recording :is(.studioTools,#shareCodes,.bulkActions,.takeMeta,.loopPresets,.transport>label,#loopButton,#playButton){pointer-events:none;opacity:.5}
+#recordWorkspace .takeMeta .takeInclude.excluded{color:var(--red)}
+#recordWorkspace .takeMeta .takeInclude.included{color:var(--sage)}
+
+
+/* Keep navigation stable between the seven workspaces. */
+body>.statusbar{order:10}
+body.writeView>.transport{min-height:44px;padding:4px 18px;gap:6px}
+body.writeView .transport .transportButton{height:32px;min-height:32px;width:32px;padding:6px}
+body.writeView .transport .transportButton svg{width:20px;height:20px}
+body.writeView .timeblock{display:flex;align-items:center;gap:12px}
+body.writeView .timeblock .time{font-size:15px}
+body.writeView .timeblock>.small{font-size:0}
+body.writeView #recordOrigin{font-size:12px}
+body.writeView .transport>:is(label,#restartButton,#recordButton,#keepRecent,#loopButton),
+body.writeView :is(#lyricsToggle,#barReadout),
+body.writingReference>.transport,body.writeView.writingFocusMode>.studioToolbar{display:none}
+body.writingFocusMode .editorFooter{margin-top:6px}
+@media(max-height:750px){
+ body.writeView .editorFooter{padding-block:5px;min-height:32px}
+ body.writeView .editorFooter button{min-height:27px;padding-block:4px}
+}
+@media(max-width:1060px){
+ body .studioTools .hubNavButton span{display:inline}
+ body .studioTools .hubNavButton{width:auto;min-width:0;font-size:12px;padding-inline:6px}
+ body .studioTools .hubNavButton svg{display:none}
+ body .studioTools #themesButton{font-size:12px;padding-inline:6px}
+}
+
+
+/* One column per second, with independent flags for moments the user marked. */
+#settingsDialog .studioHistory{padding:11px 14px}
+#historyDetail,.historyKey{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+#timingHistory{display:grid;grid-template-columns:repeat(60,1fr);height:41px;margin:5px 0;gap:2px}
+.historyBar{position:relative;border-bottom:2px solid var(--strong-line);display:flex;align-items:flex-end}
+.historyBar:before{content:"";width:100%;height:var(--height);background:var(--sage);border-radius:2px 2px 0 0}
+.historyBar.slow:before,.historyKey em{background:var(--red)}
+.historyBar.flagged:after{content:"";position:absolute;inset:0 calc(50% - 1px);background:var(--text)}
+.historyBar:hover{background:var(--selected)}
+.historyKey{display:flex;align-items:center;justify-content:space-between}
+.historyKey em,.historyKey i{display:inline-block;margin:0 5px 0 12px;width:7px;height:7px;border-radius:2px}
+.historyKey i{width:2px;height:9px;background:var(--text)}
+#settingsDialog #lastFlag{margin:-3px 0 14px;color:var(--sage)}
+#settingsDialog #studioSummary:has(+ #studioAttention:not(:empty)){margin-bottom:0}
+#recordWorkspace #recordLinkSongs,#editorLinkSongs{font-size:12px;padding:6px 9px}
+#recordWorkspace #recordLinkSongs[hidden],#editorLinkSongs[hidden]{display:none}
+.editorFooter{gap:8px;flex-wrap:wrap}
+.editorFooter #wordCount{margin-left:auto}
+#instrumentalMenu{inset:auto;margin:0;color:var(--text);min-width:144px}
+.projectToolDialog{width:min(480px,92vw);max-height:92vh;overflow:auto}
+.projectToolDialog .dialogHead{margin-bottom:14px;gap:15px}
+.projectToolDialog h2{font-size:21px}
+.projectToolDialog .field{display:grid;gap:8px;margin:18px 0 8px}
+.projectToolDialog p,.projectToolDialog #writingLinksSummary{font-size:13px;line-height:1.5;margin:8px 0 12px}
+.projectToolDialog :is(input:not([type=checkbox]),progress){width:100%}
+.projectToolDialog input[type=checkbox],.projectToolDialog progress{accent-color:var(--sage)}
+.projectToolDialog .dialogActions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.projectToolDialog .projectToolError{color:var(--red)}
+#writingLinksDialog{width:min(530px,92vw)}
+#writingLinksName{display:block;font-size:15px;overflow-wrap:anywhere}
+#writingLinksList{max-height:min(39vh,380px);overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;margin-block:10px}
+#writingLinksEmpty{padding:6px 12px}
+.writingLinkRow:not([hidden]),#writingReplace:not([hidden]){display:flex;gap:12px;padding:11px 13px;align-items:center;cursor:pointer}
+.writingLinkRow+.writingLinkRow{border-top:1px solid var(--line)}
+.writingLinkRow:has(input:checked){background:var(--accent-wash)}
+.writingLinkRow:is(:hover,:focus-within){background:var(--hover)}
+.writingLinkRow input,#writingReplace input{width:17px;height:17px;flex:none;margin:0}
+.writingLinkRow>span:first-of-type{flex:1;display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.writingLinkRow strong{font-size:14px;font-weight:550}
+.writingLinkRow small{font-size:12px}
+.writingLinkRow>.caps{font-size:10px;color:var(--sage)}
+#writingReplace{font-size:13px;line-height:1.5;border-radius:8px;background:var(--sunken)}
+@media(max-width:1050px){.studioAdd button{padding-inline:9px}}
+
+#beatPreview{width:100%;height:104px;display:block;background:var(--sunken);border-radius:8px;margin-bottom:16px}
+#beatLooks{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+.beatStepper,#beatColours{display:flex;align-items:center}
+.beatStepper{border:1px solid var(--line);border-radius:7px;overflow:hidden}
+#beatLooks .beatStepper button{font:22px/20px Inter,sans-serif;width:40px}
+#beatLook{min-width:0;flex:1;text-align:center;border:none;border-inline:1px solid var(--line);color:var(--text);background:transparent;cursor:pointer}
+#beatLooks option,#beatLooks optgroup{color:var(--text);background:var(--panel)}
+#beatLooks button:hover{background:var(--hover)}
+#beatLooks #beatMotion{color:var(--sage);background:var(--accent-wash);min-width:90px}
+.beatColourLabel,#beatColours{grid-column:1/-1}
+.beatColourLabel{font-size:13px;color:var(--muted);margin-top:6px}
+#beatColourName{color:var(--text);margin-left:6px}
+#beatColours{justify-content:space-between;flex-wrap:wrap}
+#beatLooks #beatColours button{display:grid;place-items:center;width:36px;padding:0;border-radius:50%}
+#beatColours button::before{content:'';width:25px;height:25px;border-radius:50%;background:var(--swatch);box-shadow:inset 0 0 0 1px #ffffff36}
+#beatColours button[aria-pressed=true]::before{outline:2px solid var(--text);outline-offset:3px}
+@media(min-height:840px){#recordWorkspace .beatrow,#recordWorkspace .beatlane{height:82px}}
+
+/* The artwork has real transparency. Keep the arrows stationary between designs. */
+body>header{grid-template-columns:minmax(0,1fr) auto;min-height:64px;height:clamp(64px,7.6vh,82px);padding-block:3px}
+body>header .headerEnd{grid-column:2}
+body>header .headerStart{gap:12px}
+body>header #brandHome.brand{min-height:0;height:100%;width:auto;aspect-ratio:3339.3741/800;max-width:clamp(265px,26vw,414px);justify-content:flex-start;padding:0;background:transparent;border:0}
+body>header #brandHome .headerArtwork{width:100%;height:100%;object-fit:contain;object-position:left center;pointer-events:none}
+.logoControls{display:flex;flex:none;align-items:center;gap:1px;color:var(--muted)}
+.logoControls button{background:transparent;color:inherit;border:0;padding:0;width:26px;height:32px;min-height:0;font:21px/1 Inter,sans-serif;border-radius:6px}
+.logoControls .logoNumber{font:600 11px/1 Inter,sans-serif;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.logoControls button:hover,.logoControls button:focus-visible{color:var(--text);background:var(--hover)}
+@media(max-height:720px){body>header{height:52px;min-height:52px;padding-block:1px}}
+@media(max-width:1050px){body>header .headerStart{gap:5px}body>header #brandHome.brand{max-width:245px}}
+
+/* The transport uses the waveform colours and the margin red from logo 23. */
+:root{--cue-ink:#29ffeb;--play-ink:#52e226;--pause-ink:#fff838;--stop-ink:#ff284b;--loop-ink:#fc39cd}
+:root[data-theme=paper]{--cue-ink:#00767e;--play-ink:#337b00;--pause-ink:#975200;--stop-ink:#e00036;--loop-ink:#c1009e}
+#restartButton{--transport-ink:var(--cue-ink)}
+:is(#playButton,#wavePlay){--transport-ink:var(--play-ink)}
+:is(#playButton,#wavePlay)[data-icon=pause]{--transport-ink:var(--pause-ink)}
+#stopButton{--transport-ink:var(--stop-ink)}
+body .transport .transportButton,#settingsDialog.liveWave #wavePlay{
+ color:var(--transport-ink);
+ border:1px solid color-mix(in srgb,currentColor 36%,var(--line));
+ background:color-mix(in srgb,currentColor 9%,var(--panel));
+}
+body .transport .transportButton:enabled:hover,#settingsDialog.liveWave #wavePlay:enabled:hover{
+ border-color:currentColor;background:color-mix(in srgb,currentColor 18%,var(--panel))
+}
+body .transport .transportButton:enabled:active{background:color-mix(in srgb,currentColor 26%,var(--panel))}
+.transport #loopButton[aria-pressed=true]{color:var(--loop-ink)}
+.recordView .transport #recordButton{--red:var(--stop-ink)}
+.recordView .transport #recordButton[data-phase=recording]{background:color-mix(in srgb,var(--red) 74%,black);border-color:var(--red)}
+
+footer .level input[type=range]{
+ appearance:none;cursor:pointer;touch-action:none;height:24px;margin:0;padding:0;border:0;
+ background:linear-gradient(var(--text),var(--text)) var(--unity) center/1px 14px no-repeat,
+  linear-gradient(to right,var(--sage) var(--gain),var(--line) var(--gain)) center/100% 5px no-repeat;
+}
+footer .level input[type=range]::-webkit-slider-thumb{
+ appearance:none;width:12px;height:12px;border-radius:50%;background:var(--sage);box-shadow:0 0 0 1px var(--panel)
+}
+footer .level input[type=range]:hover::-webkit-slider-thumb{box-shadow:0 0 0 4px color-mix(in srgb,var(--sage) 20%,transparent)}
+footer .level .gainReset{
+ color:var(--text);background:transparent;border:1px solid var(--line);border-radius:5px;
+ font-size:11px;font-variant-numeric:tabular-nums;font-weight:600;min-height:24px;width:48px;padding:2px 4px
+}
+footer .level .gainReset.unity{color:var(--play-ink);border-color:color-mix(in srgb,currentColor 32%,var(--line))}
+footer .level .gainReset:enabled:hover{color:var(--play-ink);border-color:currentColor;background:color-mix(in srgb,currentColor 8%,var(--panel))}

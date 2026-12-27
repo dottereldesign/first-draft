@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+    <ApplicationIcon>src\windows\assets\FirstDraft.ico</ApplicationIcon><AssemblyName>FirstDraft</AssemblyName><RootNamespace>MusicLab</RootNamespace>
+    <Version>0.31.1</Version><Product>First Draft</Product><AssemblyTitle>First Draft</AssemblyTitle><Description>A songwriting and recording studio.</Description>
+    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;node_modules\**;src\android\**\build\**;src\android\.gradle\**</DefaultItemExcludes>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks><PublishSingleFile>false</PublishSingleFile>
+  </PropertyGroup>
+  <!-- Exclude regression fixtures and local repository metadata from downloads. -->
+  <PropertyGroup Condition="'$(FirstDraftDistribution)' == 'true'">
+    <DefineConstants>$(DefineConstants);FIRST_DRAFT_DISTRIBUTION</DefineConstants>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src\windows\**\*.cs" />
+    <Compile Include="tests\windows\**\*.cs" Condition="'$(FirstDraftDistribution)' != 'true'" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Google.Apis.Auth" Version="1.76.0" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4129.50" />
+    <PackageReference Include="QRCoder" Version="1.8.0" />
+    <PackageReference Include="TagLibSharp" Version="2.3.0" />
+    <Content Include="tools\pitch-worker.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="src\windows\ui\**\*" Link="ui\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="src\windows\assets\**\*" Link="assets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="src\remote\**\*" Link="remote\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="artifacts\FirstDraft-Pocket-$(Version).apk" Link="mobile\FirstDraftPocket.apk" Condition="'$(Configuration)' == 'Release' And Exists('artifacts\FirstDraft-Pocket-$(Version).apk')" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
+    <Content Include="artifacts\first-draft-pocket-debug.apk" Link="mobile\FirstDraftPocket.apk" Condition="'$(Configuration)' == 'Debug' And Exists('artifacts\first-draft-pocket-debug.apk')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <Target Name="RemoveUnusedWpfReference" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup><Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" /></ItemGroup>
+  </Target>
+</Project>

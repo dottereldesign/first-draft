@@ -1,0 +1,74 @@
+.stashToggle,.stashTools,.stashSearch,.stashActions,.stashOrigin,.stashActions button,#stashForm,#stashPassage{display:flex;align-items:center;gap:6px}
+.stashToggle svg,#stashDrawer svg,#stashPassage svg{display:block;flex:none;width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#recordStash,#editorStash{font-size:12px;font-weight:600;gap:4px;color:var(--play-ink);white-space:nowrap}
+.stashToggle small{font-size:10px;min-width:16px;padding:2px 4px;border-radius:5px;background:color-mix(in srgb,currentColor 11%,transparent);font-variant-numeric:tabular-nums}
+.stashToggle[aria-expanded=true],#stashNear[aria-pressed=true],#stashQuick[aria-expanded=true]{background:color-mix(in srgb,var(--play-ink) 13%,transparent);color:var(--play-ink)}
+.stashToggle[aria-expanded=true] svg,#stashPassage svg{fill:currentColor}
+#stashPassage{color:var(--play-ink);font-weight:650;gap:9px;min-height:34px}
+#stashPassage svg{width:14px;height:14px}
+#toast button{margin-left:9px;font-weight:600;color:var(--play-ink);padding:4px 6px}
+#toast button:hover{background:var(--selected)}
+#toast:has(button){background:var(--panel);border-color:var(--strong-line);color:var(--text);padding:7px 12px}
+#stashDrawer{position:relative;z-index:2;display:flex;flex-direction:column;flex:0 0 auto;min-height:min(124px,56%);height:min(290px,47%);color:var(--text);background:var(--panel);border-top:1px solid var(--strong-line);font-size:13px;line-height:1.4;container:stash / inline-size;overflow:hidden}
+#writingCanvas:has(>#stashDrawer:not([hidden])) .writingPaper{min-width:0;flex:1}
+#writingCanvas>#stashDrawer{margin-left:10px;border:1px solid var(--line);border-radius:9px;flex:0 0 clamp(290px,40%,475px);height:100%;min-height:0}
+#recordWritingPaper #lineAlts[hidden],#stashDrawer[hidden],#stashDrawer [hidden],#stashPassage[hidden],.stashToggle small[hidden]{display:none}
+.stashTools{padding:8px 10px;gap:5px;border-bottom:1px solid var(--faint-line)}
+.stashSearch{flex:1;min-width:0;padding-inline:8px;border:1px solid var(--line);border-radius:6px;color:var(--muted);background:var(--surface)}
+.stashSearch:focus-within{border-color:var(--play-ink)}
+#stashSearch{border:0;outline:0;min-width:0;flex:1;width:100%;padding:6px 0;color:var(--text);background:none;font-size:12px}
+#stashDrawer button{min-height:29px;border-radius:6px;padding:5px 7px;font-size:12px;line-height:1.2;color:var(--muted);font-weight:520}
+#stashDrawer button:hover{color:var(--text);background-color:var(--selected)}
+#stashDrawer button:focus-visible{outline:2px solid var(--play-ink);outline-offset:-2px}
+#stashDrawer button[aria-pressed=true],#stashDrawer button[aria-expanded=true]{color:var(--play-ink)}
+#stashNear{border:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+#stashDrawer #stashQuick,#stashDrawer #stashClose{padding:0;min-width:27px;font-size:19px}
+#stashForm{padding:5px 10px;flex:none}
+#stashIdea{flex:1;min-width:0;min-height:32px;max-height:67px;background:var(--surface);border-radius:6px;resize:none;color:var(--text);font-size:13px;padding:6px;border:1px solid var(--line)}
+#stashForm button,#stashDrawer .stashInsert:hover{background:var(--logo-green);color:var(--on-logo-green);font-weight:650}
+#stashList{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;position:relative;padding:0 10px;scrollbar-width:thin}
+.stashGroup,.stashEmpty{padding:9px 1px 1px;color:var(--muted);font-size:12px}
+.stashGroup{font-size:10px;letter-spacing:1.1px;font-weight:650;text-transform:uppercase}
+.stashEntry{display:flex;align-items:center;gap:6px;padding:10px 0;border-bottom:1px solid var(--faint-line);content-visibility:auto;contain-intrinsic-size:auto 58px}
+.stashEntry:last-child{border:0}
+.stashCopy{flex:1;min-width:0}
+.stashLine{display:grid;grid-template-columns:24px 1fr;gap:7px;line-height:1.5;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:14px;user-select:text;cursor:text}
+.stashNumber{color:var(--text);background:var(--selected);font-size:11px;font-weight:650;font-variant-numeric:tabular-nums;align-self:start;line-height:16px;margin-top:2px;border-radius:4px;text-align:center}
+.stashOrigin{font-size:11px;padding-left:31px;margin-top:5px;color:var(--muted)}
+.stashOrigin b{color:var(--play-ink);font-weight:600;white-space:nowrap}
+.stashOrigin span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stashActions{gap:2px;flex:none}
+#stashDrawer .stashActions button{height:30px;padding-inline:6px}
+.stashActions button[aria-pressed=true] svg{fill:currentColor}
+#stashDrawer .stashInsert{color:var(--text);border:1px solid var(--line);padding:4px 8px;gap:3px;font-weight:600}
+.stashInsert svg{color:var(--play-ink)}
+.stashInsert:hover svg{color:inherit}
+@container stash (max-width:389px){
+ .stashTools{padding:6px;gap:2px}
+ #stashDrawer #stashNear{font-size:11px;padding:4px}
+ #stashDrawer .stashInsert span{display:none}
+ #stashDrawer .stashInsert svg{width:17px;height:17px}
+ .stashLine{gap:4px;grid-template-columns:20px 1fr}
+ .stashOrigin{padding-left:24px}
+ #stashList{padding-inline:7px}
+}
+@media(max-height:780px){
+ .writingEditor:has(#stashDrawer:not([hidden])){padding-top:8px;padding-bottom:6px}
+ .writingEditor:has(#stashDrawer:not([hidden])) #writingPlayer:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;padding:6px 10px;margin-bottom:6px;align-items:center}
+ .writingEditor:has(#stashDrawer:not([hidden])) :is(.writingPlayerHead .caps,#writingTakeRange,.writingPlayerControls>span){display:none}
+ .writingEditor:has(#stashDrawer:not([hidden])) .writingPlayerHead{grid-column:2;grid-row:1;justify-content:end;margin:0}
+ .writingEditor:has(#stashDrawer:not([hidden])) :is(.writingPlayerControls,.writingPlayerBody){margin-top:3px}
+ .writingEditor:has(#stashDrawer:not([hidden])) .writingHeading .editorMeta{padding-block:2px}
+ #lyricsPanel:has(#stashDrawer:not([hidden])) :is(.countStyles,.recordPassageHint,.recordLyricMeta){display:none}
+ #recordWritingPaper #stashDrawer{min-height:min(112px,60%);height:min(180px,52%)}
+ #recordWritingPaper .stashGroup{display:none}
+ #recordWritingPaper .stashTools{padding-block:3px}
+ #recordWritingPaper .stashEntry{padding-block:6px}
+ #recordWritingPaper .stashOrigin{margin-top:2px}
+ #recordWritingPaper #stashForm{padding-block:2px}
+ #recordWritingPaper #stashIdea{height:34px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .stashNew{animation:stashHighlight .9s ease-out}
+ @keyframes stashHighlight{from{background:color-mix(in srgb,var(--play-ink) 18%,transparent)}to{background:transparent}}
+}

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+ <meta name="theme-color" content="#090713"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+ <title>First Draft Pocket</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+ <main id="remote" aria-live="polite">
+  <section class="reading">
+   <header><div><span>First Draft · <b id="remoteMode">INSPO</b></span><strong id="track">Connecting…</strong></div><i id="connection">OFFLINE</i></header>
+   <article id="lyrics"><p>Open a song with stems in First Draft, then connect this remote.</p></article>
+   <div id="wave" class="wave" role="slider" tabindex="0" aria-label="Track position"><canvas></canvas><div class="playhead"></div></div>
+  </section>
+  <section class="mixer" aria-label="Stem controls">
+   <button data-stem="vocals" aria-pressed="true"><span>VOCALS</span><i></i></button>
+   <button data-stem="drums" aria-pressed="true"><span>DRUMS</span><i></i></button>
+   <button data-stem="bass" aria-pressed="true"><span>BASS</span><i></i></button>
+   <button data-stem="melody" aria-pressed="true"><span>MELODY</span><i></i></button>
+  </section>
+  <section class="outputRoute" aria-label="Playback output">
+   <span>OUTPUT</span><div><button data-output="phone" aria-pressed="true">PHONE</button><button data-output="pc" aria-pressed="false">PC</button><button data-output="both" aria-pressed="false">BOTH</button></div><output id="diagnostics">Waiting for audio</output><button id="enableAudio" hidden>Tap for sound</button>
+  </section>
+  <section class="transport">
+   <button id="restart" aria-label="Restart">|◀</button><button id="back" aria-label="Back five seconds">−5</button><button id="play" class="play" aria-label="Play">▶</button><button id="forward" aria-label="Forward five seconds">+5</button>
+   <output id="time">0:00 / 0:00</output>
+  </section>
+  <button id="take" class="take" aria-pressed="true" hidden><span>MY LATEST TAKE</span><strong>ON</strong></button>
+  <section class="recording" aria-label="Quick capture dock">
+   <button id="loop" class="dock-loop" aria-pressed="false"><b>↻</b><span>LOOP</span></button>
+   <button id="enableMic">Enable phone microphone</button>
+   <button id="record" hidden><i></i><span>TAP TO RECORD</span><small id="recordResult">Tap again to stop and save</small></button>
+   <p id="hint">The synchronized live mix plays here. Use headphones for the cleanest phone take.</p>
+  </section>
+ </main>
+ <audio id="remoteAudio" autoplay playsinline></audio>
+ <div id="gate"><img src="icon.svg" alt=""><h1>First Draft Pocket</h1><p>Take your beats and lyrics with you. Record on your phone and sync takes to your PC.</p><a id="downloadApp" hidden href="api/pocket-app" download="FirstDraftPocket.apk">Download First Draft Pocket for Android</a><button id="openApp">Open First Draft Pocket</button><button id="connect">Continue in Guest Mode</button><small>Keep First Draft open on the same Wi-Fi. Keep this link private.</small></div>
+ <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+.studioHomeMode>.projectbar,.studioHomeMode>.transport,.studioHomeMode>footer,.studioHomeMode>.statusbar{display:none}
+#studioHomeWorkspace{flex:1;min-height:0;overflow:auto;padding:clamp(28px,5vw,72px) clamp(24px,5vw,80px)}
+#studioHomeWorkspace[hidden]{display:none}
+.studioHomeContent{max-width:1140px;margin:0 auto}
+.studioHomeIntro{margin-bottom:38px}
+.studioHomeIntro>.caps{color:var(--sage);letter-spacing:2px}
+.studioHomeIntro h1{font-size:clamp(32px,4vw,54px);font-weight:600;letter-spacing:-1.7px;white-space:normal;max-width:none;margin:16px 0 12px;line-height:1.12}
+.studioHomeIntro p{font-size:16px;margin:0;line-height:1.7}
+.studioHomeRoutes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.studioHomeRoute{display:flex;align-items:flex-start;text-align:left;gap:16px;white-space:normal;min-height:166px;padding:26px 22px;border:1px solid var(--line);background:var(--panel);border-radius:8px}
+.studioHomeRoute:hover,.studioHomeResume:hover{border-color:var(--sage);background:var(--accent-wash)}
+.studioHomeRoute>svg{width:26px;height:26px;flex:none;fill:none;stroke:var(--sage);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.studioHomeRouteCopy{display:grid;gap:11px;flex:1}
+.studioHomeRouteCopy strong{font-size:21px;color:var(--text)}
+.studioHomeRouteCopy>.muted{font-size:13px;line-height:1.65}
+.studioHomeArrow{font-size:20px;color:var(--muted)}
+.studioHomeCurrent{margin-top:46px}
+.studioHomeCurrent h2{font-size:17px;margin:0 0 18px;font-weight:550}
+.studioHomeCurrentItems{display:grid}
+.studioHomeResume{display:grid;gap:9px;text-align:left;white-space:normal;padding:22px;border:1px solid var(--line);border-radius:8px;background:transparent}
+.studioHomeResume strong{font-size:17px;overflow-wrap:anywhere}
+.studioHomeResume>.muted{font-size:12px}
+#studioHomeMode{--workspace-active:#e7bf77;--workspace-hover:#f1ce91}
+#studioHomeMode[aria-pressed=true],#studioHomeMode[aria-pressed=true]:hover{color:#17191d}
+@media(max-width:850px){.studioHomeRoutes{gap:10px}.studioHomeRoute{flex-wrap:wrap;padding:20px;gap:12px}.studioHomeRouteCopy{min-width:calc(100% - 50px)}.studioHomeArrow{display:none}}
+@media(max-width:600px){.studioHomeRoutes,.studioHomeCurrentItems{grid-template-columns:1fr}.studioHomeRoute{min-height:110px}.studioHomeIntro{margin-bottom:24px}.studioHomeCurrent{margin-top:28px}}
+
+.sharePanel {
+ position:fixed; margin:0; left:auto; bottom:auto; padding:14px;
+ width:264px; max-height:75vh; overflow:auto; color:var(--text);
+ background:var(--panel); border:1px solid var(--line); border-radius:14px;
+ box-shadow:0 12px 36px #0006;
+}
+.sharePanel .lyricsQrDock {height:156px;width:168px;margin:0 auto 12px}
+.sharePanel .lyricsQrStart,.sharePanel .lyricsQrActive {top:0}
+.sharePanel .recordRemoteDock>button {width:100%;justify-content:center}
+.sharePanel .recordRemoteDock>button>span:last-child {display:flex}
+.sharePanel p {margin:6px;line-height:1.45}
+.takeLabel .trackCheck {width:17px;height:17px;flex:none;cursor:pointer;accent-color:var(--sage)}
+.takeLabel .trackCheck {grid-column:1;grid-row:1;align-self:center}
+.bulkActions {display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.bulkActions button {font-size:12px;padding:5px 9px}
+
+
+.bulkActions[hidden]{display:none}
