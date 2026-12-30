@@ -17,7 +17,7 @@ const songs=[{id:p.id,name:p.name,duration:103,takes:50,writingId:note.id},
  {id:'project3',name:'Another demo',duration:85,takes:2,writingId:'note2'}];
 const state={stashRevision:'0',stashCount:0,type:'state',beatToolsReady:true,timingTools:true,project:p,currentProjectId:p.id,projects:songs,writings:[note,{...note,id:'note2',title:'Another verse',text:'Other words'}],linkedTakes:[],settings:{recordHoldMs:200,theme:'charcoal',waveform:'theme',inputId:'mic',outputId:'speaker',timingOffsets:{},writingFontSize:20,writingLineHeight:1.8,writingPageAlignment:'center',lyricFontFamily:'system',lyricPageTheme:'auto',lyricRuled:true,lyricMarginGuide:true,recordLyricsWidth:520},devices:{defaultInput:'mic',defaultOutput:'speaker',inputs:[{id:'mic',name:'Test microphone'},{id:'usb-mic',name:'USB microphone'}],outputs:[{id:'speaker',name:'Test headphones'},{id:'usb-out',name:'USB headphones'}]},currentTake:null,mode:'record',hearVocals:false,undo:false,writingTakeId:null,writingWithBeat:true,writingLoop:true};
 const phoneQr='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 180 180%22%3E%3Crect width=%22180%22 height=%22180%22 fill=%22white%22/%3E%3Cg fill=%22%23111%22%3E%3Cpath d=%22M10 10h50v50H10zm10 10v30h30V20zM120 10h50v50h-50zm10 10v30h30V20zM10 120h50v50H10zm10 10v30h30v-30z%22/%3E%3Cpath d=%22M75 10h15v15H75zm20 0h10v25H95zM75 35h20v10H75zm30 15h15v15h-15zM70 70h20v15H70zm30 0h15v30h-15zm20 0h15v15h-15zm20 0h30v10h-30zM10 75h20v15H10zm30 0h20v25H40zm-30 30h15v10H10zm20 0h30v10H30zm40 0h15v35H70zm20 10h15v15H90zm20-10h20v20h-20zm25 0h15v15h-15zm20 0h15v30h-15zM90 140h25v15H90zm35-5h15v35h-15zm20 10h25v25h-25zM70 160h35v10H70z%22/%3E%3C/g%3E%3C/svg%3E';
-let takeLoop=null,fileCheck=null,previous,recordAt=0,recordId,position=16,pausedAt=null,playing=false,playKind='song',lastTick=Date.now();
+let takeLoop=null,fileCheck=null,previous,recordAt=0,loopRecording=false,recordId,position=16,pausedAt=null,playing=false,playKind='song',lastTick=Date.now();
 function takeDraft(t){let n=state.writings.find(w=>w.id===t.draftWritingId);if(!n){n={id:'draft'+t.id,title:t.name+' — lyrics',text:t.words||'',updated:new Date().toISOString()};state.writings.unshift(n);t.draftWritingId=n.id;}p.writingId=n.id;p.lyricsVisible=true;state.writingTakeId=t.id;return n;}
 function push(){songs[0].writingId=p.writingId;state.effectTails=Object.fromEntries(p.takes.map(t=>[t.id,t.effects?.preset==='spacey'&&!t.effects.bypassed&&t.effects.amount>0?30/(p.bpm||90)*4+.35:0]));songs[0].lyricTakes=p.takes.filter(t=>!t.deleted).map(({id,name,assignedWritingId,recordedBpm})=>({id,name,assignedWritingId,recordedBpm}));
 const reference=p.takes.find(t=>t.id===state.writingTakeId&&!t.deleted);
@@ -87,6 +87,8 @@ window.chrome=window.chrome||{};window.chrome.webview={addEventListener(_,fn){li
  if(m.command==='youtubeImport'){
   receive({data:{type:'error',id:m.id,message:'Preview only. Open First Draft on Windows to add a beat.'}});return;
  }
+ if(m.command==='stashPreview')result={url:'blob:preview',start:0,end:8};
+ if(m.command==='stashAudio')result={url:'blob:voice'};
  if(m.command==='stash'){
   let duplicate=false,entryId=a.entryId;
   if(a.action!=='list'){
@@ -95,6 +97,11 @@ window.chrome=window.chrome||{};window.chrome.webview={addEventListener(_,fn){li
     const existing=savedLines.find(e=>e.text===a.text);
     duplicate=!!existing;entryId=existing?.id||crypto.randomUUID();
     savedLines=[existing||{...a,id:entryId,pinned:false},...savedLines.filter(x=>x!==existing)];
+    if(a.voice)savedLines[0].voices=[{...a.voice,id:crypto.randomUUID()},...(savedLines[0].voices||[])];
+   }
+   if(a.action==='removeVoice'){
+    const row=savedLines.find(e=>e.id===entryId);
+    row.voices=row.voices.filter(v=>v.id!==a.voiceId);
    }
    if(a.action==='pin')savedLines.find(e=>e.id===entryId).pinned=a.pinned;
    if(a.action==='remove')savedLines=savedLines.filter(e=>e.id!==entryId);
@@ -113,7 +120,7 @@ window.chrome=window.chrome||{};window.chrome.webview={addEventListener(_,fn){li
  if(m.command==='restoreWritingRevision'){const n=state.writings.find(w=>w.id===a.id),r=n.revisions.find(x=>x.id===a.revisionId);if(r){n.text=r.text;n.lines=structuredClone(r.lines||[]);}}
  if(m.command==='newWriting'){const n={id:'note'+Date.now(),title:'Untitled writing',text:'',updated:new Date().toISOString()};state.writings.unshift(n);state.writingTakeId=null;p.writingId=n.id;p.lyricsVisible=true;if(state.mode!=='record'){state.mode='write';playing=false;}result=n.id;}
  if(m.command==='hearVocals')state.hearVocals=a.enabled;
- if(m.command==='recordBegin'){const punchedIn=playing&&!a.retry;if(pausedAt!=null){p.anchor=pausedAt;p.loop=false;pausedAt=null;}recordAt=Date.now();recordId='take'+recordAt;if(punchedIn){position+=(recordAt-lastTick)/1000;p.anchor=position;p.loop=false;}else position=p.anchor;lastTick=recordAt;playing=true;playKind=state.hearVocals?'song':'beat';receive({data:{type:'capture',take:{id:recordId,anchor:p.anchor},attempt:a.attempt,punchedIn}});}
+ if(m.command==='recordBegin'){loopRecording=!!a.loopTakes;const punchedIn=playing&&!a.retry;if(pausedAt!=null){p.anchor=pausedAt;p.loop=false;pausedAt=null;}recordAt=Date.now();recordId='take'+recordAt;if(punchedIn){position+=(recordAt-lastTick)/1000;p.anchor=position;p.loop=false;}else position=p.anchor;lastTick=recordAt;playing=true;playKind=state.hearVocals?'song':'beat';receive({data:{type:'capture',take:{id:recordId,anchor:p.anchor},attempt:a.attempt,punchedIn}});}
  if(['recordEnd','stop','blur'].includes(m.command)&&recordAt){const duration=(Date.now()-recordAt)/1000;p.takes.unshift({id:recordId,name:'New recorded take',anchor:p.anchor,start:p.anchor,duration,trimStart:0,trimEnd:duration,peaks,gain:1,included:true,writingId:p.writingId,words:a.words||note.text});state.currentTake=recordId;if(state.settings.autoTakeDrafts)takeDraft(p.takes[0]);recordAt=0;playing=m.command==='recordEnd'&&state.settings.replayAfterRecording!==false;playKind='song';position=p.anchor;receive({data:{type:'takeSaved'}});}
  if(m.command==='audition'){
   const t=p.takes.find(t=>t.id===a.id),repeat=!!a.loop;
@@ -151,13 +158,13 @@ window.chrome=window.chrome||{};window.chrome.webview={addEventListener(_,fn){li
 setInterval(()=>{const now=Date.now();if(playing)position+=(now-lastTick)/1000;lastTick=now;
  if((!playing&&pausedAt==null)||playKind!=='take')takeLoop=null;
  if(takeLoop&&position>=takeLoop.end)position=takeLoop.start+(position-takeLoop.start)%(takeLoop.end-takeLoop.start);
- const t=playKind==='writing'?p.takes.find(t=>t.id===state.writingTakeId):null;if(playKind==='comparison'&&state.comparison&&position>=state.comparison.end)position=state.comparison.start;if(t&&position>=t.start+t.trimEnd){if(state.writingLoop)position=t.start+t.trimStart;else playing=false;}receive?.({data:{type:'transport',playing,pausedAt,playKind,takeLoop,playingTakeId:state.currentTake,recording:!!recordAt,position:recordAt?p.anchor+(Date.now()-recordAt)/1000:position,meter:0,inputReady:true,outputReady:true}});},50);
+ const t=playKind==='writing'?p.takes.find(t=>t.id===state.writingTakeId):null;if(playKind==='comparison'&&state.comparison&&position>=state.comparison.end)position=state.comparison.start;if(t&&position>=t.start+t.trimEnd){if(state.writingLoop)position=t.start+t.trimStart;else playing=false;}receive?.({data:{type:'transport',playing,pausedAt,playKind,takeLoop,playingTakeId:state.currentTake,recording:!!recordAt,loopRecording:!!recordAt&&loopRecording,position:recordAt?p.anchor+(Date.now()-recordAt)/1000:position,meter:0,inputReady:true,outputReady:true}});},50);
 })();`;
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost');
  if(url.pathname==='/fixture.js'){res.setHeader('Content-Type','text/javascript');res.end(adapter);return;}
  const name=url.pathname==='/'?'index.html':url.pathname.slice(1);
- if(!/^fonts\/(?:inter\.css|inter-[a-z-]+-wght-(?:normal|italic)\.woff2)$/.test(name)&&!/^home\/logos\/(?:2[3-9]|[3-6]\d|7[0-3])-(dark|light)\.svg$/.test(name)&&!['stash-model.js','stash.js','stash.css','beat-styles.js','diagnostics.js','studio-settings.js','record-timeline.js','studio.css','writing-manager.js','home/studio-mark.svg','primary-navigation.js','project-tools.js','studio-home.js','studio-home.css','library.js','library-model.js','library-views.js','library-art.js','library.css','index.html','style.css','app.js','space-gesture.js','timeline-view.js','lyrics-model.js','lyrics-ui.js','writing-model.js','writing-editor.js','workflow-model.js','features.js','appearance.js','appearance-model.js','waveform-view.js','themes.css','icon.png','record-tools.js','creative-hubs.js'].includes(name)){res.writeHead(404);res.end();return;}
+ if(!/^fonts\/(?:inter\.css|inter-[a-z-]+-wght-(?:normal|italic)\.woff2)$/.test(name)&&!/^home\/logos\/(?:2[3-9]|[3-6]\d|7[0-3])-(dark|light)\.svg$/.test(name)&&!['voice-stash.js','stash-model.js','stash.js','stash.css','beat-styles.js','diagnostics.js','studio-settings.js','record-timeline.js','studio.css','writing-manager.js','home/studio-mark.svg','primary-navigation.js','project-tools.js','studio-home.js','studio-home.css','library.js','library-model.js','library-views.js','library-art.js','library.css','index.html','style.css','app.js','space-gesture.js','timeline-view.js','lyrics-model.js','lyrics-ui.js','writing-model.js','writing-editor.js','workflow-model.js','features.js','appearance.js','appearance-model.js','waveform-view.js','themes.css','icon.png','record-tools.js','creative-hubs.js'].includes(name)){res.writeHead(404);res.end();return;}
  let content=fs.readFileSync(path.join(root,'ui',name));
  if(name==='index.html')content=content.toString().replace('<script src="app.js','<script src="fixture.js"></script><script src="app.js');
  res.setHeader('Content-Type',name.endsWith('.woff2')?'font/woff2':name.endsWith('.html')?'text/html':name.endsWith('.css')?'text/css':name.endsWith('.svg')?'image/svg+xml':name.endsWith('.png')?'image/png':'text/javascript');res.end(content);

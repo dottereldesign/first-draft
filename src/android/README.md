@@ -1,8 +1,14 @@
 # First Draft Pocket
 
-[Download for Android](https://github.com/dottereldesign/first-draft/releases/download/v0.31.1/FirstDraft-Pocket-0.31.1.apk) · [Setup and update help](../../docs/GETTING_STARTED.md)
+[Download for Android](https://github.com/dottereldesign/first-draft/releases/download/v0.32.0/FirstDraft-Pocket-0.32.0.apk) · [Setup and update help](../../docs/GETTING_STARTED.md)
 
 Take a beat and your lyrics with you. Record a take on your phone, then pick it up in **First Draft** on Windows.
+
+## Start on your phone
+
+Tap **Import instrumental** to open an audio file, even before you pair. Tap **Loop beat** to hear the instrumental on repeat. Use the arrow to choose a shorter section when the tempo is known.
+
+Tap **Loop takes** once to record over as many passes as you like. Tap **Stop & save** for separate takes. Under **Session → Full loop recordings**, choose **Save WAV** to export the uninterrupted vocal. [Read the tips for long sessions and Bluetooth](../../docs/GETTING_STARTED.md#longer-sessions-and-bluetooth).
 
 ## Pair once
 
@@ -18,7 +24,7 @@ When you’re back on the same Wi-Fi, open both apps. Your phone syncs pending c
 
 ## Stash
 
-Save a line for later in **Stash**. It syncs across songs on your phone and PC, so you can come back to an idea when you find the right beat.
+Select a line in **Lyrics** and tap **+ Voice** to keep the words with up to 20 seconds of a take. You can also hold a take and choose **Save to Voice Stash**. Open **Stash** on your phone or PC to hear the delivery again.
 
 ## Updates
 

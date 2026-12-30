@@ -46,6 +46,7 @@ public static class SelfTest
             StudioTests.Run(root,Check);
             ProjectToolsTests.Run(root,Check);
             StashTests.Run(root,Check);
+            StudioPassTests.Run(root,Check);
             AuditTests.Run(root,Check);
             FeatureTests.Run(root,Check);
             AppearanceTests.Run(root,Check);

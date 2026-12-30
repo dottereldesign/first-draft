@@ -238,7 +238,7 @@ public sealed partial class MainWindow : Form
         Gap(audio.BadStamps>lastAudioStatus.BadStamps,"audio-input","timestamp",ref lastBadStamp);
         lastAudioStatus=audio;
         Post(new{type="transport",playing=remote?remotePlaying:audio.Playing,recording=audio.Recording,
-            takeLoop=!remote&&playKind=="take"?audio.Loop:null,
+            takeLoop=!remote&&playKind=="take"?audio.Loop:null,loopRecording=audio.Recording&&audio.Loop!=null,
             position=remote?remotePosition:audio.Position,pausedAt=remote?(remotePaused?(double?)remotePosition:null):audio.PausedAt,playKind,playingTakeId=currentTake,meter=engine.Meter,
             inputReady=engine.InputReady,outputReady=engine.OutputReady,error=remote?null:engine.Error,
             recentArmed=audio.Armed,latencyMs=engine.LastRenderLatencyMs,monitor=engine.Monitor});
@@ -386,6 +386,24 @@ public sealed partial class MainWindow : Form
             var take=await engine!.End();var project=recordingProject;
             if(take==null||project==null)return;
             var path=store.PathFor(take.File);
+            if(take.RecordingLoop!=null)
+            {
+                var passes=await Task.Run(()=>{store.Journal(project,take);return LoopTakes.Split(store,take);});
+                if(passes.Count==0){
+                    File.Delete(path);store.DiscardJournal(take);currentTake=null;
+                    Post(new{type="notice",message="No samples arrived. Try a longer loop."});return;
+                }
+                store.CommitLoop(project,take,passes);
+                saved=true;project.Filter="all";project.PerformerFilter="";
+                currentTake=passes[^1].Id;writingTakeId=currentTake;
+                StudioTrace.Timing("loopSaved",watch.Elapsed.TotalMilliseconds);
+                if(!closing){
+                    Post(new{type="takeSaved"});
+                    Post(new{type="notice",message=$"Saved {passes.Count} loop take{(passes.Count==1?"":"s")}. "+
+                        (take.TimingWarning?"Audio was interrupted. Check your takes.":"Play a pass to hear it. Tick the one you want in the song.")});
+                }
+                return;
+            }
             var prepared=await Task.Run(()=>
             {
                 store.Journal(project,take);
@@ -440,7 +458,7 @@ public sealed partial class MainWindow : Form
     static bool B(JsonElement a,string k,bool fallback=false)=>a.TryGetProperty(k,out var p)?p.ValueKind==JsonValueKind.True:fallback;
     static bool NeedsStateAfter(string command)=>command is not (
         "checkTiming" or "previewTakeTiming" or "stopTimingPreview" or
-        "play" or "tapSpace" or "stop" or "blur" or "recordEnd" or "monitor" or "writing" or "stash" or
+        "play" or "tapSpace" or "stop" or "blur" or "recordEnd" or "monitor" or "writing" or "stash" or "stashPreview" or "stashAudio" or
         "recordBegin" or "libraryPlay" or "libraryStop" or "libraryPreviewMix" or "viewport" or "waveform" or "seek" or "clientLog" or "exportCheck" or
         "rhymes" or "rhymesBatch" or "rhymezone" or "rhymeLookup" or "openLibrary" or "openLogs" or "inspoDetail" or "inspoCoverSearch" or "libraryWaves" or "libraryLyrics" or "libraryMetadataDetail" or "libraryMetadataSearch" or "libraryCoverSearch" or "libraryCoverChoose" or "libraryMetadataExport" or
         "inspoUploadBegin" or "inspoUploadChunk" or "inspoUploadCancel" or
@@ -622,12 +640,22 @@ public sealed partial class MainWindow : Form
                     if(remotePaused&&TryRemoteRecordTransport(out _,out var remotePoint))pausedPosition=remotePoint;
                     bool fromPause=pausedPosition.HasValue;
                     if(pausedPosition is double point)take.Anchor=take.Start=Math.Clamp(point,0,Math.Max(0,p.Duration-.02));
-                    var recordMix=Mix(p,hearVocals?"song":"beat");
+                    bool loopTakes=B(a,"loopTakes");
+                    if(loopTakes)
+                    {
+                        var preview=playKind=="take"?engine.ReadTransport().Loop:null;
+                        double from=preview?.Start??(p.Loop?p.LoopStart:0),to=preview?.End??(p.Loop?p.LoopEnd:p.Duration);
+                        if(to-from<.25||from<0||to>p.Duration+.001)throw new InvalidOperationException("Choose a longer loop to record takes.");
+                        take.RecordingLoop=new RecordingLoop(from,to,to-from);
+                        take.Included=false;
+                    }
+                    var recordMix=Mix(p,!loopTakes&&hearVocals?"song":"beat");
                     bool punchedIn;
-                    try {punchedIn=engine.Begin(take,store.PathFor(take.File),recordMix,store.Data.Settings.OffsetMs,!B(a,"retry"),B(a,"fromPlayback"),t=>store.Journal(p,t),(long)N(a,"pressToken"));}
+                    try {punchedIn=engine.Begin(take,store.PathFor(take.File),recordMix,store.Data.Settings.OffsetMs,!loopTakes&&!B(a,"retry"),!loopTakes&&B(a,"fromPlayback"),t=>store.Journal(p,t),(long)N(a,"pressToken"));}
                     catch {store.DiscardJournal(take);throw;}
-                    if(punchedIn||fromPause){p.Anchor=take.Anchor;p.Loop=false;remotePaused=false;}
-                    recordingProject=p;currentTake=take.Id;playKind=hearVocals?"song":"beat";
+                    if(loopTakes)remotePaused=false;
+                    else if(punchedIn||fromPause){p.Anchor=take.Anchor;p.Loop=false;remotePaused=false;}
+                    recordingProject=p;currentTake=take.Id;playKind=!loopTakes&&hearVocals?"song":"beat";
                     Post(new{type="capture",take=new{take.Id,take.Name,take.Anchor,take.Start},punchedIn,fromPause,attempt=N(a,"attempt")});break;
                 case "recordEnd": await FinishRecording(true);break;
                 case "blur": await HandleDeactivation();break;
@@ -769,6 +797,18 @@ public sealed partial class MainWindow : Form
                     engine.Stop();engine.Monitor=false;engine?.ArmRecent(false);store.Data.CurrentProjectId=writingOwner.Id;
                     writingTakeId=writingTake.Id;mode="write";store.Save();result=draft.Id;
                     PlayTake(writingOwner,writingTake,true);break;
+                case "stashPreview":
+                {
+                    var source=store.VoiceSource(S(a,"targetId"),S(a,"audioId"));
+                    result=new{url=VersionedLibraryMediaUrl(source.File),start=source.TrimStart,end=source.TrimEnd,source.Name};
+                    break;
+                }
+                case "stashAudio":
+                {
+                    var clip=store.FindVoice(S(a,"voiceId"));
+                    result=new{url=VersionedLibraryMediaUrl(LibraryStore.VoicePath(clip.Id))};
+                    break;
+                }
                 case "stash":
                     result=store.ChangeStash(Json.Decode<StashAction>(a.GetRawText()));
                     break;

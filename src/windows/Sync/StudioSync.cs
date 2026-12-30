@@ -14,7 +14,7 @@ internal static class StudioSync
     }
 
     internal static object[] Takes(Project project)=>project.Takes.Where(t=>!t.Deleted)
-        .Select(t=>new{id=t.Id,name=t.Name,included=t.Included,audioId=string.IsNullOrEmpty(t.RemoteUploadId)?t.Id:t.RemoteUploadId,
+        .Select(t=>new{id=t.Id,name=t.Name,recordedBpm=t.RecordedBpm,included=t.Included,audioId=string.IsNullOrEmpty(t.RemoteUploadId)?t.Id:t.RemoteUploadId,
             writingId=t.AssignedWritingId??t.DraftWritingId??t.WritingId??"",
             start=Math.Max(0,t.Start+t.TrimStart),duration=Math.Max(0,t.TrimEnd-t.TrimStart)}).ToArray();
 

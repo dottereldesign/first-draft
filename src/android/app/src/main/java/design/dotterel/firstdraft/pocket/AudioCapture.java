@@ -37,7 +37,7 @@ final class AudioCapture {
 
     AudioCapture(Failure failure) { this.failure = failure; }
 
-    void arm(String requestedMode) throws Exception {
+    void arm(String requestedMode,android.media.AudioManager devices,boolean bluetooth) throws Exception {
         if (running) return;
         mode=validMode(requestedMode);aecAvailable=AcousticEchoCanceler.isAvailable();
         int minimum = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
@@ -49,11 +49,22 @@ final class AudioCapture {
         try { recorder = create(preferred, buffer);audioSource=preferred; } catch(Exception ignored) { recorder = null; }
         if (recorder == null || recorder.getState() != AudioRecord.STATE_INITIALIZED) { if(recorder!=null)recorder.release(); recorder = create(MediaRecorder.AudioSource.MIC, buffer);audioSource=MediaRecorder.AudioSource.MIC; }
         if (recorder.getState() != AudioRecord.STATE_INITIALIZED) { recorder.release(); throw new Exception("This phone could not open a 48 kHz microphone session."); }
+        // Bluetooth media stays on A2DP/LE. Never request call mode, SCO, or
+        // audio focus that would duck the instrumental when the mic opens.
+        if(bluetooth)try{
+            for(android.media.AudioDeviceInfo d:devices.getDevices(android.media.AudioManager.GET_DEVICES_INPUTS)){
+                if(d.getType()==android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC&&recorder.setPreferredDevice(d))break;
+            }
+        }catch(SecurityException|IllegalArgumentException ignored){
+            // Some vendors choose the input themselves. Keep the media stream.
+        }
         aecEnabled=false;
         // Preserve vocal dynamics. AGC can pump the leaked beat up between words and
         // makes reference cancellation substantially less stable.
         if(AutomaticGainControl.isAvailable())try{automaticGain=AutomaticGainControl.create(recorder.getAudioSessionId());if(automaticGain!=null)automaticGain.setEnabled(false);}catch(Exception ignored){automaticGain=null;}
-        totalFrames=micOrigin=0; recorder.startRecording(); running = true;
+        totalFrames=micOrigin=0; recorder.startRecording();
+        if(recorder.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new java.io.IOException("Microphone is busy.");
+        running = true;
         thread = new Thread(() -> captureLoop(960), "FirstDraftPocketMic"); thread.setPriority(Thread.MAX_PRIORITY); thread.start();
     }
 
@@ -70,17 +81,31 @@ final class AudioCapture {
         android.media.AudioTimestamp stamp=new android.media.AudioTimestamp();
         byte[] buffer = new byte[blockSize];
         try {
+            int stalled=0;
+            long checkAt=RATE*5;
             while (running) {
                 int count = recorder.read(buffer, 0, buffer.length, AudioRecord.READ_BLOCKING);
-                if (count <= 0) continue;
+                if (!running) break;
+                if (count<0||count==0&&++stalled>100)throw new java.io.IOException("Microphone input was interrupted.");
+                if (count==0)continue;
+                stalled=0;
                 if(recorder.getTimestamp(stamp,android.media.AudioTimestamp.TIMEBASE_MONOTONIC)==AudioRecord.SUCCESS&&stamp.framePosition>0)
                     micOrigin=stamp.nanoTime-stamp.framePosition*1000000000L/RATE;
                 double[] level=AudioInputLevel.measure(buffer,count);peak=level[0];rms=level[1];
-                byte[] block = new byte[count]; System.arraycopy(buffer, 0, block, 0, count);
                 synchronized (gate) {
                     totalFrames+=count/2;
-                    if (capturing && output != null) output.write(block);
+                    if (capturing && output != null) {
+                        output.write(buffer,0,count);
+                        if(totalFrames>=checkAt){
+                            checkAt=totalFrames+RATE*5;
+                            long size=(totalFrames-firstFrame)*2;
+                            if(size>2_000_000_000L)throw new java.io.IOException("Recording reached the file size limit.");
+                            if(activeFile.getUsableSpace()<size+12_000_000L)
+                                throw new java.io.IOException("Low storage. Free space before recording again.");
+                        }
+                    }
                     else {
+                        byte[] block=java.util.Arrays.copyOf(buffer,count);
                         preRoll.addLast(block); preRollBytes += block.length;
                         int maximum = RATE * 2 / 4;
                         while (preRollBytes > maximum && !preRoll.isEmpty()) preRollBytes -= preRoll.removeFirst().length;
@@ -116,6 +141,7 @@ final class AudioCapture {
     }
 
     boolean isCapturing() { synchronized (gate) { return capturing; } }
+    long frames(){synchronized(gate){return capturing?totalFrames-firstFrame:0;}}
     double peak(){return peak;} double rms(){return rms;}
     String mode(){return mode;} boolean aecAvailable(){return aecAvailable;} boolean aecEnabled(){return aecEnabled;} int audioSource(){return audioSource;}
 

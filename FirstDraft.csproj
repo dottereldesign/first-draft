@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
     <ApplicationIcon>src\windows\assets\FirstDraft.ico</ApplicationIcon><AssemblyName>FirstDraft</AssemblyName><RootNamespace>MusicLab</RootNamespace>
-    <Version>0.31.1</Version><Product>First Draft</Product><AssemblyTitle>First Draft</AssemblyTitle><Description>A songwriting and recording studio.</Description>
+    <Version>0.32.0</Version><Product>First Draft</Product><AssemblyTitle>First Draft</AssemblyTitle><Description>A songwriting and recording studio.</Description>
     <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;node_modules\**;src\android\**\build\**;src\android\.gradle\**</DefaultItemExcludes>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks><PublishSingleFile>false</PublishSingleFile>

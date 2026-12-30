@@ -14,14 +14,34 @@ final class PocketLibrary {
     static final java.util.concurrent.atomic.AtomicBoolean running=new java.util.concurrent.atomic.AtomicBoolean();
     final SharedPreferences db;
     final PocketStash stash;
+    final VoiceClips voices;
     final File folder,pending;
     volatile String connectedSong="";
     private final String pairing;
+    final boolean standalone;
+    // Unpaired recordings belong to the first PC explicitly paired by this
+    // user. Future pairings receive a separate namespace, including uploads.
+    private static String pairId(String url){
+        return UUID.nameUUIDFromBytes(java.net.URI.create(url).getPath().getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+    }
+    static PocketLibrary forConnection(Context context,String url)throws IOException{
+        SharedPreferences prefs=context.getSharedPreferences("pocket",Context.MODE_PRIVATE);
+        synchronized(LOCK){
+            if(!prefs.contains("firstPocketPair")&&new PocketLibrary(context,"").songs().length()>0&&
+                !prefs.edit().putString("firstPocketPair",pairId(url)).commit())
+                throw new IOException("Could not save your phone pairing.");
+        }
+        return new PocketLibrary(context,url);
+    }
     PocketLibrary(Context context,String url){
-        pairing=UUID.nameUUIDFromBytes(java.net.URI.create(url).getPath().getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        standalone=url.isEmpty();
+        String actual=pairId(url);
+        pairing=standalone||actual.equals(context.getSharedPreferences("pocket",Context.MODE_PRIVATE).getString("firstPocketPair",""))?
+            "on-device":actual;
         db=context.getSharedPreferences("library-"+pairing,Context.MODE_PRIVATE);
         stash=new PocketStash(context,pairing);
         folder=new File(context.getFilesDir(),"library/"+pairing);folder.mkdirs();
+        voices=new VoiceClips(folder);
         pending=new File(context.getFilesDir(),"takes");
     }
     String last(){return db.getString("last","");}
@@ -32,7 +52,52 @@ final class PocketLibrary {
     }
     JSONArray songs(){return array(db.getString("songs","[]"));}
     private JSONArray changes(){return array(db.getString("changes","[]"));}
-    int count(){return changes().length()+stash.pending();}
+    private JSONArray imports(){return array(db.getString("imports","[]"));}
+    int count(){return changes().length()+stash.pending()+imports().length();}
+    String importBeat(File source,String title)throws Exception{
+        LocalAudio audio=LocalAudio.read(source);
+        if(audio.getDuration()<1000)throw new IOException("Choose a beat longer than one second.");
+        File temp=File.createTempFile("import-",".wav",folder);
+        try{
+            audio.saveWave(temp);
+            String hash=SessionClient.sha256(temp);
+            String id=UUID.randomUUID().toString().replace("-","");
+            JSONObject snapshot=new JSONObject().put("takes",new JSONArray()).put("pages",new JSONArray())
+                .put("name",title).put("beatGain",1).put("revision","local").put("takeRevision","local");
+            JSONObject page=new JSONObject().put("targetId",id).put("title",title)
+                .put("instrumentalSha256",hash).put("instrumentalBytes",temp.length())
+                .put("duration",audio.frames/(double)audio.rate).put("snapshot",snapshot).put("assets",new JSONArray());
+            synchronized(LOCK){
+                File file=blob(hash);
+                if(!file.exists()||file.length()!=temp.length())android.system.Os.rename(temp.getPath(),file.getPath());
+                JSONArray songs=songs().put(new JSONObject().put("id",id).put("name",title).put("imported",true));
+                if(!db.edit().putString("songs",songs.toString()).putString("song."+id,page.toString())
+                    .putString("imports",imports().put(id).toString()).putString("last",id).commit())
+                    throw new IOException("Couldn’t save the instrumental.");
+            }
+            return id;
+        }finally{temp.delete();}
+    }
+    private boolean pushImports(SessionClient.Manifest link,BooleanSupplier paused)throws Exception{
+        JSONArray todo=imports();
+        boolean ready=true;
+        for(int i=0;i<todo.length();i++){
+            check(paused);
+            String id=todo.getString(i);
+            try{
+                JSONObject page=raw(id);
+                JSONObject ack=SessionClient.uploadBeat(link,page,blob(page.getString("instrumentalSha256")),paused);
+                if(!id.equals(ack.optString("projectId"))||!page.getString("instrumentalSha256").equals(ack.optString("beatHash")))
+                    throw new IOException("Waiting for instrumental confirmation.");
+                synchronized(LOCK){
+                    JSONArray left=imports();
+                    for(int j=0;j<left.length();j++)if(id.equals(left.optString(j))){left.remove(j);break;}
+                    if(!db.edit().putString("imports",left.toString()).commit())throw new IOException("Storage full");
+                }
+            }catch(Exception e){check(paused);ready=false;}
+        }
+        return ready;
+    }
     boolean pinned(String id){return !db.getBoolean("skip."+id,false);}
     void pin(String id,boolean yes){db.edit().putBoolean("skip."+id,!yes).apply();}
     File blob(String hash)throws IOException{
@@ -98,8 +163,10 @@ final class PocketLibrary {
                 if(!owns(saved)||!song.equals(saved.optString("targetId"))||find(rows,id)>=0||!wav(saved).isFile())continue;
                 double start=saved.optDouble("start",0),duration=Math.max(0,(wav(saved).length()-44)/96000.0);
                 String name="Phone · "+new java.text.SimpleDateFormat("HH:mm:ss",Locale.ROOT).format(new Date(saved.optLong("created")));
+                if(saved.optBoolean("loopTake"))name+=" · Pass "+saved.optInt("pass");
+                if(saved.optInt("part")>1)name+=" · Part "+saved.optInt("part");
                 JSONObject row=new JSONObject().put("id",id).put("audioId",id).put("name",name).put("start",Math.max(0,start))
-                    .put("writingId",saved.optString("writingId")).put("duration",duration).put("pending",true);
+                    .put("writingId",saved.optString("writingId")).put("duration",duration).put("words",saved.optString("words")).put("pending",true);
                 rows.put(row);move(rows,rows.length()-1,0);
                 assets.put(new JSONObject().put("id",id).put("kind","take").put("local",true).put("label",name).put("duration",duration).put("start",start));
             }
@@ -121,14 +188,27 @@ final class PocketLibrary {
         }
     }
     File audio(JSONObject asset)throws Exception{return asset.optBoolean("local")?wav(asset):blob(asset.getString("sha256"));}
+    static boolean unavailable(JSONObject asset){
+        return !asset.optBoolean("enabled",true)&&!asset.has("sha256")&&!asset.optBoolean("local");
+    }
     private void check(BooleanSupplier paused)throws SessionClient.UploadPaused{
         if(paused.getAsBoolean()||Thread.currentThread().isInterrupted())throw new SessionClient.UploadPaused();
     }
     private void download(SessionClient.Manifest link,JSONObject asset,BooleanSupplier paused)throws Exception{
         check(paused);
+        if(unavailable(asset))return;
         SessionClient.Asset a=new SessionClient.Asset(asset);
         File file=blob(a.sha256);
         if(file.length()==a.bytes&&a.bytes>0)return;
+        // A take just sent by this phone is already here. Only reuse it if
+        // the desktop is serving the exact same bytes, not an effect render.
+        if(a.id.matches("[0-9a-fA-F-]{36}")){
+            File source=new File(pending,a.id+".wav");
+            if(source.length()==a.bytes&&a.bytes>44&&SessionClient.sha256(source).equalsIgnoreCase(a.sha256)){
+                try{Files.createLink(file.toPath(),source.toPath());return;}
+                catch(IOException|UnsupportedOperationException ignored){ /* normal download below */ }
+            }
+        }
         if(folder.getUsableSpace()<a.bytes+32000000)throw new IOException("Free space on phone");
         SessionClient.downloadAsset(link,a,file,(n,total)->{if(paused.getAsBoolean())throw new java.util.concurrent.CancellationException();});
     }
@@ -189,6 +269,8 @@ final class PocketLibrary {
     private void prune()throws Exception{
         synchronized(LOCK){
             Set<String> protect=new HashSet<>();
+            JSONArray local=imports();
+            for(int i=0;i<local.length();i++)protect.add(local.getString(i));
             for(File meta:queue())protect.add(read(meta).getString("targetId"));
             JSONArray ops=changes();
             for(int k=0;k<ops.length();k++)protect.add(ops.getJSONObject(k).getString("targetId"));
@@ -215,14 +297,17 @@ final class PocketLibrary {
         return false;
     }
     String sync(SessionClient.Manifest link,BooleanSupplier paused)throws Exception{
+        if(standalone)return "On this phone";
         if(!running.compareAndSet(false,true))throw new SessionClient.UploadPaused();
         try{
             check(paused);
+            boolean incomplete=!pushImports(link,paused);
             JSONObject index=SessionClient.library(link,new JSONObject().put("action","catalog").put("targetId",link.targetId));
             connectedSong=index.getString("current");
             JSONArray songs=index.getJSONArray("songs");
             Set<String> known=new HashSet<>();
             for(int i=0;i<songs.length();i++)known.add(songs.getJSONObject(i).getString("id"));
+            synchronized(LOCK){
             JSONArray previous=songs();
             for(int i=0;i<previous.length();i++){
                 JSONObject old=previous.getJSONObject(i);
@@ -230,12 +315,14 @@ final class PocketLibrary {
                 if(!known.contains(id)&&ready(id))songs.put(old.put("orphan",true));
             }
             db.edit().putString("songs",songs.toString()).apply();
+            }
             Map<String,List<File>> uploads=new HashMap<>();
-            boolean incomplete=false;
             // Sync once per pairing, not once per beat. A Stash retry should
             // never hold up a take upload or mark the audio session offline.
             try{
-                stash.sync(index.optString("stashRevision"),op->SessionClient.stash(link,op),paused);
+                boolean supported=index.optBoolean("voiceStash");
+                stash.sync(index.optString("stashRevision"),op->voices.send(link,op,supported),paused);
+                if(supported)voices.pull(link,stash,paused);
             }catch(Exception error){
                 check(paused);incomplete=true;
                 PocketLog.write("stash-sync","retry "+error.getClass().getSimpleName());
@@ -265,16 +352,20 @@ final class PocketLibrary {
                         JSONArray rows=page.getJSONObject("snapshot").getJSONArray("takes");
                         for(File meta:files){
                             check(paused);
-                            JSONObject saved=read(meta);
-                            if(find(rows,saved.getString("id"))>=0)continue;
-                            if(!beat.equals(saved.optString("beatHash",beat))){incomplete=true;continue;}
-                            File audio=wav(saved);
-                            AudioCapture.repairWav(audio);
-                            SessionClient.Manifest target=new SessionClient.Manifest(link.baseUrl,link.fallbackUrl,page);
-                            JSONObject ack=SessionClient.uploadTake(target,saved.getString("id"),saved.optString("writingId"),audio,
-                                saved.optDouble("start",0),saved.optBoolean("timingReliable"),saved.optString("performer"),saved.optString("recordingMode","raw"),
-                                saved.optBoolean("hardwareAec"),beat,paused,(n,total)->{});
-                            if(ack.optString("takeId").isEmpty())throw new IOException("Waiting for confirmation");
+                            try{
+                                JSONObject saved=read(meta);
+                                if(find(rows,saved.getString("id"))>=0)continue;
+                                if(!beat.equals(saved.optString("beatHash",beat))){incomplete=true;continue;}
+                                File audio=wav(saved);
+                                AudioCapture.repairWav(audio);
+                                SessionClient.Manifest target=new SessionClient.Manifest(link.baseUrl,link.fallbackUrl,page);
+                                JSONObject ack=SessionClient.uploadTake(target,saved,audio,paused,(n,total)->{});
+                                if(ack.optString("takeId").isEmpty())throw new IOException("Waiting for confirmation");
+                            }catch(Exception e){
+                                // Retain this original, but don't strand later takes on the same song.
+                                check(paused);incomplete=true;
+                                PocketLog.write("take-sync","retry "+e.getClass().getSimpleName());
+                            }
                         }
                         page=pull(link,song,paused);
                     }
@@ -309,15 +400,31 @@ final class PocketLibrary {
         }finally{running.set(false);}
     }
     private void commit(String song,JSONObject page,List<File> files)throws Exception{
+        List<File> confirmed=new ArrayList<>();
+        if(files!=null){
+            JSONArray rows=page.getJSONObject("snapshot").getJSONArray("takes");
+            JSONArray assets=page.getJSONArray("assets");
+            for(File meta:files){
+                JSONObject saved=read(meta);
+                String id=saved.getString("id");
+                int index=find(assets,id);
+                if(index<0||find(rows,id)<0)continue;
+                JSONObject asset=assets.getJSONObject(index);
+                if(unavailable(asset))continue;
+                // An effect preview can have a different hash. Confirm the
+                // original before discarding the local outbox copy.
+                String hash=asset.optString("sourceSha256");
+                if(!hash.isEmpty()&&!SessionClient.sha256(wav(saved)).equalsIgnoreCase(hash))continue;
+                confirmed.add(meta);
+            }
+        }
         synchronized(LOCK){
             String json=page.toString();
             if(!json.equals(db.getString("song."+song,""))&&!db.edit().putString("song."+song,json).commit())
                 throw new IOException("Storage full");
-            if(files==null)return;
-            JSONArray rows=page.getJSONObject("snapshot").getJSONArray("takes");
-            for(File meta:files){
+            for(File meta:confirmed){
                 JSONObject saved=read(meta);
-                if(find(rows,saved.getString("id"))>=0&&meta.delete())wav(saved).delete();
+                if(meta.delete())wav(saved).delete();
             }
         }
     }

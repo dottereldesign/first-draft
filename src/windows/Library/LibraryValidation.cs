@@ -6,8 +6,8 @@ public static class LibraryValidation
     {
         void Require(bool valid,string message){if(!valid)throw new InvalidDataException("Invalid library: "+message);}
         bool Finite(params double[] values)=>values.All(double.IsFinite);
-        if(data.Version>14)throw new NotSupportedException("This library needs a newer First Draft version. It has not been reset.");
-        Require(data.Version is >=1 and <=14,"unsupported version.");
+        if(data.Version>15)throw new NotSupportedException("This library needs a newer First Draft version. It has not been reset.");
+        Require(data.Version is >=1 and <=15,"unsupported version.");
         Require(data.Projects!=null&&data.Writings!=null&&data.Inspirations!=null&&data.SocialCampaigns!=null&&data.SocialAssets!=null&&data.VideoPlans!=null&&data.Profiles!=null&&data.Settings?.TimingOffsets!=null,"missing project, writing, profile or creative-hub data.");
         var ids=new HashSet<string>();var takes=new HashSet<string>();
         Require(data.Stash is { Revision.Length:>0, Entries:not null, Receipts:not null },"missing Stash data.");
@@ -17,6 +17,11 @@ public static class LibraryValidation
                 !string.IsNullOrWhiteSpace(entry.Text)&&entry.Text.Length<=500_000&&entry.Syllables!=null&&
                 entry.Title!=null&&entry.Song!=null&&entry.WritingId!=null&&entry.TargetId!=null&&
                 double.IsFinite(entry.Bpm)&&entry.Bpm is >=0 and <=300,"invalid saved lyric passage.");
+        var clipIds=new HashSet<string>();
+        foreach(var entry in data.Stash.Entries)
+            Require(entry.Voices!=null&&entry.Voices.All(v=>v!=null&&Guid.TryParseExact(v.Id,"N",out _)&&clipIds.Add(v.Id)&&
+                v.Label!=null&&v.AudioId!=null&&v.TargetId!=null&&Finite(v.Start,v.Duration,v.Bpm)&&v.Duration is >0 and <=20.001&&
+                v.Start>=0&&v.Bpm is >=0 and <=300),"invalid Stash voice.");
         foreach(var receipt in data.Stash.Receipts!)
             Require(receipt!=null&&Guid.TryParseExact(receipt.Id,"N",out _),"invalid Stash receipt.");
         var profileNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase);

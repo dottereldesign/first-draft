@@ -25,7 +25,7 @@ final class StashPanel {
     final LinearLayout bar,drawer;
     private final LinearLayout entries;
     private final ScrollView scroller;
-    private final Button toggle,idea,save,cancel,undo,near,review;
+    private final Button toggle,idea,save,voice,cancel,undo,near,review;
     private final TextView info;
     private final EditText search;
     private final List<View> rows=new ArrayList<>();
@@ -48,13 +48,14 @@ final class StashPanel {
         this.context=context;
         bar=layout(false);drawer=layout(true);drawer.setVisibility(View.GONE);
         toggle=button("Stash","Open Stash");toggle.setOnClickListener(v->open(!opened()));
-        save=button("Stash line","Save selected lyrics");save.setOnClickListener(v->saveLines());
+        save=button("Stash line","Save selected lyrics");save.setOnClickListener(v->saveLines(false));
+        voice=button("+ Voice","Stash selected words with a vocal clip");voice.setOnClickListener(v->saveLines(true));
         cancel=button("×","Clear line selection");cancel.setOnClickListener(v->reset());
         idea=button("＋ Idea","New idea in Stash");idea.setOnClickListener(v->compose());
         info=label("",12,MUTED);info.setGravity(Gravity.CENTER);
         undo=button("Undo","Undo last Stash change");undo.setOnClickListener(v->undo());
         bar.addView(toggle,box(-2,-1));bar.addView(info,new LinearLayout.LayoutParams(0,-1,1));
-        bar.addView(save,box(-2,-1));bar.addView(cancel,box(dp(44),-1));bar.addView(undo,box(-2,-1));bar.addView(idea,box(-2,-1));
+        bar.addView(save,box(-2,-1));bar.addView(voice,box(-2,-1));bar.addView(cancel,box(dp(44),-1));bar.addView(undo,box(-2,-1));bar.addView(idea,box(-2,-1));
         LinearLayout tools=layout(false);drawer.setBackgroundColor(SURFACE);
         search=new EditText(context);search.setSingleLine(true);search.setTextSize(14);search.setTextColor(INK);
         search.setHintTextColor(MUTED);search.setHint("Search lines or BPM");search.setPadding(dp(8),0,0,0);
@@ -103,7 +104,7 @@ final class StashPanel {
     private boolean opened(){return drawer.getVisibility()==View.VISIBLE;}
     private void open(boolean value){
         drawer.setVisibility(value?View.VISIBLE:View.GONE);
-        if(!value)hideKeyboard();
+        if(!value){hideKeyboard();if(service!=null)service.stopVoice();}
         header();render(false);
     }
     private void hideKeyboard(){
@@ -159,6 +160,7 @@ final class StashPanel {
         toggle.setTextColor(GREEN);toggle.setBackground(shape(opened()?SELECTED:RAISED));
         toggle.setContentDescription(opened()?"Hide Stash":"Open Stash");
         save.setVisibility(chosen&&selecting&&!undoing?View.VISIBLE:View.GONE);
+        voice.setVisibility(chosen&&selecting&&!undoing&&service!=null&&service.takes.length()>0?View.VISIBLE:View.GONE);
         save.setText(first==last?"Stash line":"Stash "+(Math.abs(first-last)+1)+" lines");save.setTextColor(GREEN);
         cancel.setVisibility(chosen&&!undoing?View.VISIBLE:View.GONE);
         idea.setVisibility(!chosen?View.VISIBLE:View.GONE);
@@ -182,7 +184,113 @@ final class StashPanel {
             if(restored){render(false);service.stashEdited(insertUndo);}else message("Already synced");
         }catch(Exception e){message("Could not undo. Your change is still saved.");}
     }
-    private void saveLines(){
+    void fromTake(JSONObject row){
+        if(service==null||snapshot==null)return;
+        String id=row.optString("writingId"),title="",words=row.optString("words");
+        for(int i=0;i<service.book.length();i++){
+            JSONObject page=service.book.optJSONObject(i);
+            if(!page.optString("id").equals(id))continue;
+            title=page.optString("title");
+            if(words.isBlank())words=page.optString("text");
+            break;
+        }
+        try{
+            editVoice(PocketStash.passage(words.isBlank()?row.optString("name"):words,new JSONArray(),title,id,
+                snapshot.title,song,tempo),row);
+        }catch(Exception e){message("Open the song again to stash this take.");}
+    }
+    private void chooseVoice(JSONObject op){
+        if(service==null)return;
+        List<JSONObject> list=new ArrayList<>();
+        for(int i=0;i<service.takes.length();i++){
+            JSONObject row=service.takes.optJSONObject(i);
+            if(service.voiceSource(row)==null)continue;
+            list.add(row);
+        }
+        if(list.isEmpty()){message("Wait for your takes to finish downloading.");return;}
+        list.sort(Comparator.comparingInt(row->service.loopId.equals(row.optString("id"))?0:
+            op.optString("writingId").equals(row.optString("writingId"))?1:2));
+        if(list.size()==1){editVoice(op,list.get(0));return;}
+        String[] names=new String[list.size()];
+        for(int i=0;i<names.length;i++){
+            JSONObject t=list.get(i);
+            names[i]=t.optString("name")+(service.loopId.equals(t.optString("id"))?" · looping":
+                op.optString("writingId").equals(t.optString("writingId"))?" · linked":"");
+        }
+        dialog("Choose the delivery").setItems(names,(d,i)->editVoice(op,list.get(i))).show();
+    }
+    private void editVoice(JSONObject op,JSONObject row){
+        StudioService current=service;
+        LocalAudio audio=current.voiceSource(row);
+        if(audio==null||!song.equals(op.optString("targetId"))){message("Wait for your take to finish downloading.");return;}
+        double base=current.voiceStart(row);
+        double end=Math.min(audio.frames/(double)audio.rate,base+row.optDouble("duration",0));
+        int ticks=(int)Math.floor((end-base)*100);
+        if(ticks<5){message("Choose a longer take.");return;}
+        LinearLayout body=layout(true);body.setPadding(dp(19),dp(6),dp(19),0);
+        EditText text=new EditText(context);
+        text.setText(op.optString("text"));text.setHint("Words or idea name");text.setMaxLines(4);text.setTextSize(16);
+        text.setFilters(new InputFilter[]{new InputFilter.LengthFilter(500000)});
+        body.addView(text,box(-1,-2));
+        TextView detail=label("",14,INK);body.addView(detail,box(-1,-2));
+        SeekBar from=new SeekBar(context),length=new SeekBar(context);
+        from.setContentDescription("Clip start");length.setContentDescription("Clip length");
+        from.setMax(ticks-5);length.setMin(5);length.setMax(Math.min(2000,ticks));length.setProgress(length.getMax());
+        if(ticks>2000&&snapshot.playing&&row.optString("id").equals(current.loopId)){
+            int near=(int)Math.round((snapshot.positionMs/1000.0-row.optDouble("start",0)-2)*100);
+            from.setProgress(Math.max(0,Math.min(near,ticks-200)));
+        }
+        body.addView(label("Start",13,MUTED));body.addView(from,box(-1,dp(44)));
+        body.addView(label("Length · up to 20 seconds",13,MUTED));body.addView(length,box(-1,dp(44)));
+        Button hear=button("▶  Preview","Preview voice clip");body.addView(hear,box(-1,dp(44)));
+        Runnable update=()->{
+            current.stopVoice();
+            boolean full=length.getProgress()==length.getMax();
+            length.setMax(Math.min(2000,ticks-from.getProgress()));
+            if(full)length.setProgress(length.getMax());
+            detail.setText(String.format(Locale.ROOT,"%s  ·  %.2fs – %.2fs",row.optString("name"),
+                from.getProgress()/100.0,(from.getProgress()+length.getProgress())/100.0));
+        };
+        SeekBar.OnSeekBarChangeListener listener=new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar s,int n,boolean user){if(user)update.run();}
+            public void onStartTrackingTouch(SeekBar s){}
+            public void onStopTrackingTouch(SeekBar s){}
+        };
+        from.setOnSeekBarChangeListener(listener);length.setOnSeekBarChangeListener(listener);update.run();
+        hear.setOnClickListener(v->{
+            if(hear.isSelected()){current.stopVoice();return;}
+            hear.setSelected(true);hear.setText("■  Stop");
+            current.previewVoice(audio,base+from.getProgress()/100.0,length.getProgress()/100.0,
+                ()->{hear.setSelected(false);hear.setText("▶  Preview");});
+        });
+        ScrollView scroll=new ScrollView(context);scroll.addView(body);
+        AlertDialog box=dialog("Voice Stash").setView(scroll).setPositiveButton("Stash with voice",null)
+            .setNegativeButton("Cancel",null).create();
+        PocketStash target=stash;
+        box.setOnDismissListener(d->current.stopVoice());
+        box.setOnShowListener(d->{
+            Button save=box.getButton(AlertDialog.BUTTON_POSITIVE);
+            save.setOnClickListener(v->{
+                String phrase=text.getText().toString();
+                if(phrase.isBlank()){text.setError("Name this idea or add the words.");return;}
+                if(target!=stash||!current.currentSong().equals(op.optString("targetId"))){box.dismiss();return;}
+                try{
+                    if(!phrase.equals(op.optString("text")))op.put("syllables",new JSONArray());
+                    op.put("text",phrase);
+                    double speed=row.optDouble("recordedBpm",0);
+                    op.put("bpm",speed>0?speed:tempo>0?tempo:op.optDouble("bpm",0));
+                }catch(Exception e){message("Check the words and try again.");return;}
+                save.setEnabled(false);
+                current.saveVoice(op,audio,row,base+from.getProgress()/100.0,length.getProgress()/100.0,error->{
+                    if(!box.isShowing())return;
+                    if(!error.isEmpty()){save.setEnabled(true);message(error);return;}
+                    box.dismiss();reset();render(true);message("Saved to Voice Stash");
+                });
+            });
+        });
+        box.show();
+    }
+    private void saveLines(boolean withVoice){
         if(writing==null||first<0||last<0)return;
         String[] text=writing.optString("text").split("\n",-1);
         JSONArray meta=writing.optJSONArray("lines"),counts=new JSONArray();
@@ -196,8 +304,10 @@ final class StashPanel {
         }
         try{
             double bpm=writing.optDouble("originalBpm",0);
-            perform(PocketStash.passage(body,counts,writing.optString("title"),writing.optString("id"),
-                snapshot.title,song,bpm>0?bpm:tempo),a==b?"Line stashed":(b-a+1)+" lines stashed");
+            JSONObject op=PocketStash.passage(body,counts,writing.optString("title"),writing.optString("id"),
+                snapshot.title,song,bpm>0?bpm:tempo);
+            if(withVoice)chooseVoice(op);
+            else perform(op,a==b?"Line stashed":(b-a+1)+" lines stashed");
         }catch(Exception e){message("Could not save these lines on your phone");}
     }
     private void compose(){
@@ -266,11 +376,19 @@ final class StashPanel {
             for(int i=0;i<data.length();i++){
                 JSONObject item=data.getJSONObject(i);
                 double bpm=item.optDouble("bpm",0);
-                if(nearby&&tempo>0&&(bpm<=0||Math.abs(tempo-bpm)>5))continue;
+                JSONArray voices=item.optJSONArray("voices");
+                StringBuilder voiceInfo=new StringBuilder();
+                boolean matches=bpm>0&&Math.abs(tempo-bpm)<=5;
+                for(int k=0;voices!=null&&k<voices.length();k++){
+                    JSONObject clip=voices.getJSONObject(k);double speed=clip.optDouble("bpm",0);
+                    if(speed>0&&Math.abs(tempo-speed)<=5)matches=true;
+                    voiceInfo.append(' ').append(clip.optString("label")).append(' ').append(speed>0?bpm(speed):"");
+                }
+                if(nearby&&tempo>0&&!matches)continue;
                 String origin=item.optString("title"),song=item.optString("song");
                 if(!song.isBlank())origin+=(origin.isBlank()?"":" · ")+song;
                 String value=item.getString("text");
-                String haystack=(value+" "+origin+" "+(bpm>0?bpm(bpm):"")).toLowerCase(Locale.ROOT);
+                String haystack=(value+" "+origin+" "+(bpm>0?bpm(bpm):"")+voiceInfo).toLowerCase(Locale.ROOT);
                 boolean found=true;for(String term:terms)if(!haystack.contains(term)){found=false;break;}
                 if(!found)continue;
                 if(entries.getChildCount()==limit){
@@ -290,6 +408,20 @@ final class StashPanel {
                 TextView from=label((bpm>0?bpm(bpm)+" · ":"")+(origin.isBlank()?"Quick idea":origin),12,MUTED);
                 from.setMaxLines(2);from.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 from.setPadding(dp(24),dp(3),0,0);words.addView(from);
+                for(int k=0;voices!=null&&k<voices.length();k++){
+                    JSONObject clip=voices.getJSONObject(k);
+                    double speed=clip.optDouble("bpm",0);
+                    String caption="▶  "+clip.optString("label","Voice")+" · "+String.format(Locale.ROOT,"%.1fs",clip.optDouble("duration"))+
+                        (speed>0?" · "+bpm(speed):"");
+                    Button play=button(caption,"Listen to "+caption);
+                    play.setTextColor(GREEN);play.setSingleLine(true);play.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    play.setOnClickListener(v->{
+                        if(play.isSelected()){service.stopVoice();return;}
+                        play.setSelected(true);play.setText("■  Stop");
+                        service.hearVoice(clip.optString("id"),()->{play.setSelected(false);play.setText(caption);});
+                    });
+                    LinearLayout.LayoutParams size=box(-1,dp(40));size.topMargin=dp(5);words.addView(play,size);
+                }
                 Button pin=button(item.optBoolean("pinned")?"★":"•••","Passage options");
                 if(item.optBoolean("pinned"))pin.setTextColor(GREEN);
                 pin.setOnClickListener(v->options(item));

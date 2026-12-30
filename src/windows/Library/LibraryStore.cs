@@ -144,7 +144,7 @@ public sealed partial class LibraryStore
         p.BeatFile=$"projects/{p.Id}/beat{Path.GetExtension(source).ToLowerInvariant()}";
         return (p,audio);
     }
-    internal void CommitImport(Project p,string source,bool moveTemporaryFile=false)
+    internal void CommitImport(Project p,string source,bool moveTemporaryFile=false,bool select=true)
     {
         lock(gate)
         {
@@ -159,7 +159,7 @@ public sealed partial class LibraryStore
                 if(moveTemporaryFile)File.Move(source,beat);
                 else File.Copy(source,beat,false);
                 written=true;
-                Data.Projects.Add(p);Data.CurrentProjectId=p.Id;Save();
+                Data.Projects.Add(p);if(select)Data.CurrentProjectId=p.Id;Save();
             }
             catch
             {
@@ -248,7 +248,8 @@ public sealed partial class LibraryStore
                 if(project.Takes.Any(t=>t.Id==take.Id)){DiscardJournal(take);continue;}
                 RepairWave(wav);
                 take.Recovered = true;take.TimingWarning=true;take.Name += " · recovered";
-                Finish(project, take);
+                if(take.RecordingLoop!=null)CommitLoop(project,take,LoopTakes.Split(this,take));
+                else Finish(project, take);
                 Notices.Add("An interrupted take was recovered. Listen to check it; its saved song selection was preserved.");
             }
             catch(Exception e) { Notices.Add("A pending take needs recovery: " + e.Message); }

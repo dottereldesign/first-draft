@@ -221,7 +221,22 @@ public sealed partial class AudioEngine : IDisposable
             {
                 if(recording!=null)throw new InvalidOperationException("The previous take is still saving.");
                 if(requirePlayback && playback==null)throw new InvalidOperationException("Playback ended before recording could begin. Choose an earlier point.");
-                if(followPlayback && playback!=null)
+                if(take.RecordingLoop is { } loop)
+                {
+                    // Match the exact number of frames rendered by the output loop.
+                    long frames=(long)Math.Ceiling((loop.End-loop.Start)*outputRate);
+                    take.RecordingLoop=loop with {Period=frames/(double)outputRate};
+                    if(playback is {Loop:true} active && active.Start==loop.Start && active.End==loop.End)
+                    {
+                        continuing=active;
+                        long now=Timestamp;
+                        take.Anchor=take.Start=active.PositionAt(now);
+                        beatQpc=active.Qpc==0?0:Math.Max(active.Qpc,now);
+                        active.Mix=mix;
+                    }
+                    else take.Anchor=take.Start=loop.Start;
+                }
+                else if(followPlayback && playback!=null)
                 {
                     continuing=playback;
                     long now=Timestamp;
@@ -254,6 +269,7 @@ public sealed partial class AudioEngine : IDisposable
                 recent.Clear();lastLeadMs=0;
                 var session=new CaptureSession(take,writer,start,offsetMs);
                 if(continuing!=null)session.BeatQpc=beatQpc!=0?beatQpc:continuing.Qpc;
+                else if(take.RecordingLoop is { } region)playback=new Playback(mix,region.Start,region.End,true);
                 else playback=new Playback(mix,take.Anchor,mix.Duration,false);
                 if(pressed!=0&&pendingPunch?.Matches(pressToken,start)==true)
                 {

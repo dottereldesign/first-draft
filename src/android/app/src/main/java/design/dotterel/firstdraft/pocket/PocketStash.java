@@ -68,7 +68,14 @@ final class PocketStash {
                 JSONObject found=null;
                 for(JSONObject item:rows)if(normal(item.getString("text")).equals(value)){found=item;break;}
                 if(found!=null)rows.remove(found);
-                rows.add(0,found==null?new JSONObject(op.toString()):found);
+                JSONObject entry=found==null?new JSONObject(op.toString()):found;
+                if(op.has("voice")){
+                    JSONArray voices=entry.optJSONArray("voices"),merged=new JSONArray().put(op.getJSONObject("voice"));
+                    for(int k=0;voices!=null&&k<voices.length();k++)
+                        if(!op.getString("id").equals(voices.getJSONObject(k).getString("id")))merged.put(voices.getJSONObject(k));
+                    entry.put("voices",merged);entry.remove("voice");
+                }
+                rows.add(0,entry);
             }else{
                 String id=op.getString("entryId");
                 for(int k=0;k<rows.size();k++){

@@ -140,6 +140,11 @@ body #projectMeta{margin-top:3px;font-size:11px}
 .recordView .transport .transportButton svg{width:22px;height:22px}
 .recordView .transport .timeblock{min-width:155px}
 .recordView .transport label{font-size:12px}
+#loopTakes{flex:none;white-space:nowrap;padding:7px 10px;border:1px solid var(--line);color:var(--text);font-weight:600}
+#loopTakes:before{content:"●";color:#ef707d;margin-right:6px}
+#loopTakes[aria-pressed=true]{background:#ac3546;border-color:#ea6877;color:#fff}
+#loopTakes[aria-pressed=true]:before{display:none}
+@media(max-width:1200px){.recordView .transport #loopTakes{font-size:12px;padding:6px}}
 .recordView .transport #recordButton{position:relative;min-height:42px;min-width:194px;justify-content:center;overflow:hidden;gap:10px;font-size:15px;padding:9px 15px;touch-action:none;user-select:none;border-color:color-mix(in srgb,var(--red) 44%,var(--line));background:color-mix(in srgb,var(--red) 7%,var(--panel))}
 .recordView #recordButton i{width:14px;height:14px}
 .recordView .transport #recordButton:hover,.recordView #recordButton:is([data-phase=pending],[data-phase=starting]){border-color:var(--red);background:color-mix(in srgb,var(--red) 18%,var(--panel))}

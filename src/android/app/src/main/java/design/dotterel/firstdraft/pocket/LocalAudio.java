@@ -19,6 +19,24 @@ final class LocalAudio {
         frames=data.remaining()/(channels*bytes);
     }
     int getDuration(){return (int)Math.round(frames*1000.0/rate);}
+    // Store the exact decoded samples on both devices. Neither codec padding
+    // nor a second lossy encode can move a phone punch-in on the desktop.
+    void saveWave(File file)throws IOException{
+        int size=frames*channels*bytes;
+        if((long)frames*channels>128_000_000L||rate>192000||getDuration()<50)
+            throw new IOException("Choose a shorter mono or stereo audio file.");
+        if(file.getParentFile().getUsableSpace()<size+32_000_000L)throw new IOException("Free space on your phone first.");
+        ByteBuffer header=ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN);
+        header.putInt(0x46464952).putInt(size+36).putInt(0x45564157).putInt(0x20746d66).putInt(16);
+        header.putShort((short)(bytes==2?1:3)).putShort((short)channels).putInt(rate).putInt(rate*channels*bytes);
+        header.putShort((short)(channels*bytes)).putShort((short)(bytes*8)).putInt(0x61746164).putInt(size);
+        try(FileOutputStream out=new FileOutputStream(file)){
+            out.write(header.array());
+            ByteBuffer source=data.duplicate();source.limit(size);
+            while(source.hasRemaining())out.getChannel().write(source);
+            out.getFD().sync();
+        }
+    }
     void setVolume(float left,float right){gain=left;}
     float sample(int frame,int channel){
         if(frame<0||frame>=frames)return 0;
@@ -82,7 +100,7 @@ final class LocalAudio {
             }
             if(codec==null)throw new IOException("No audio in this file");
             MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
-            boolean eof=false;
+            boolean eof=false;int stalled=0;
             try(FileOutputStream out=new FileOutputStream(temp)){
                 while(true){
                     int in=eof?-1:codec.dequeueInputBuffer(10000);
@@ -93,8 +111,13 @@ final class LocalAudio {
                         if(!eof)ex.advance();
                     }
                     int index=codec.dequeueOutputBuffer(info,10000);
-                    if(index<0)continue;
+                    if(index<0){
+                        if(++stalled>1000)throw new IOException("Audio decoder timed out.");
+                        continue;
+                    }
+                    stalled=0;
                     if(info.size>0){
+                        if(out.getChannel().position()+info.size>512_000_000L)throw new IOException("Choose a smaller audio file.");
                         ByteBuffer pcm=codec.getOutputBuffer(index);
                         while(pcm.hasRemaining())out.getChannel().write(pcm);
                     }

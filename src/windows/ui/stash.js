@@ -68,10 +68,11 @@ window.lyricStash=(()=>{
    if(saved){
     const n=StashModel.countLines(op.text);
     const label=n>1?n+' lines':op.label==='Stash selection'?'Selection':'Line';
-    feedback(data.duplicate?'Already stashed · moved to recent':label+' stashed',data.revision,true);
+    feedback(op.voice?'Saved to Voice Stash':data.duplicate?'Already stashed · moved to recent':label+' stashed',data.revision,true);
     const target=[...list.children].find(child=>child.dataset.entry===data.entryId);
     if(target){target.classList.add('stashNew');list.scrollTop=Math.max(0,target.offsetTop-4);}
    }
+   if(op.action==='removeVoice')feedback('Voice removed · words kept',data.revision);
    if(op.action==='remove')feedback('Removed from Stash',data.revision);
    if(op.action==='undo')toast('Stash change undone.');
    return true;
@@ -82,13 +83,17 @@ window.lyricStash=(()=>{
    bpm:w?.originalBpm||project?.bpm||0};
  }
  function prepareMenu(info,w,surfaceName){
-  const btn=$('stashPassage'),menu=$('wordMenu');
+  const btn=$('stashPassage'),menu=$('wordMenu'),voice=$('stashWithVoice');
   const entry=info&&w?StashModel.capture(w,info):null;
   const rhymes=!info||!!info.word;
   for(const child of menu.children)if(child!==btn&&child.id!=='stashDivider')child.hidden=!rhymes;
+  voice.hidden=true;voice.onclick=null;
   btn.hidden=!entry;$('stashDivider').hidden=!entry||!rhymes;btn.onclick=null;
   if(!entry)return false;
   const op={action:'save',...entry,...source(w)};
+  const choices=window.voiceStash?.options(w)||[];
+  voice.hidden=!choices.length;
+  voice.onclick=()=>{lyricUI.close();window.voiceStash.open(op,choices,change);};
   btn.querySelector('span').textContent=entry.label;
   btn.onclick=()=>{
    lyricUI.close();
@@ -97,6 +102,13 @@ window.lyricStash=(()=>{
    change(op);
   };
   return true;
+ }
+ function stashTake(t){
+  const id=t.assignedWritingId||t.draftWritingId||t.writingId;
+  const w=state.writings.find(item=>item.id===id);
+  const text=t.words?.trim()?t.words:w?.text?.trim()?w.text:t.name;
+  window.voiceStash.open({action:'save',text,syllables:t.words===text?t.wordSyllables:null,...source(w)},
+    [{take:t,projectId:project.id,projectName:project.name}],change);
  }
  function insert(entry){
   const w=note(),editor=editorForSurface(surface());
@@ -120,6 +132,7 @@ window.lyricStash=(()=>{
   if(entry.bpm)meta.append(el('b',null,entry.bpm+' BPM'));
   const from=[entry.title,entry.song].filter(Boolean).join(' · ')||'Quick note';
   const origin=el('span',null,from);origin.title=from;meta.append(origin);copy.append(meta);
+  window.voiceStash?.clips(copy,entry,change);
   const items=el('div','stashActions');
   const pin=button('',entry.pinned?'Unpin passage':'Pin passage',()=>change({action:'pin',entryId:entry.id,pinned:!entry.pinned}),'pin');
   pin.setAttribute('aria-pressed',String(entry.pinned));
@@ -179,6 +192,7 @@ window.lyricStash=(()=>{
    b.setAttribute('aria-expanded',String(opened));
   }
   drawer.hidden=!opened;$('lineAlts').hidden=opened&&studio();
+  if(!opened||transport.recording)window.voiceStash?.stop();
   if(!opened){lastView='';return;}
   if(lastLocation!==state.mode){
    if(studio())$('recordWritingPaper').append(drawer);
@@ -240,5 +254,5 @@ window.lyricStash=(()=>{
   toast('Inserted from First Draft Pocket · Ctrl+Z to undo.');
   return true;
  }
- return {prepareMenu,refresh,changed,acceptPhone};
+ return {prepareMenu,refresh,changed,acceptPhone,stashTake};
 })();

@@ -10,6 +10,13 @@ public sealed partial class MainWindow
     {
         var op=Json.Decode<StashAction>(args.GetRawText());
         if(op.Action=="list")return store.StashSnapshot();
+        if(op.Action=="voice"&&remoteStudio!=null)
+        {
+            var clip=store.FindVoice(op.VoiceId);
+            string path=store.PathFor(LibraryStore.VoicePath(clip.Id));
+            return new{url=remoteStudio.AddReviewAsset("voice-"+clip.Id,path),bytes=new FileInfo(path).Length,
+                sha256=RemoteStudioServer.MediaHash(path)};
+        }
         if(closing||engine?.IsRecording==true||ending)return new{retry=true};
         if(op.Action!="insert")
         {

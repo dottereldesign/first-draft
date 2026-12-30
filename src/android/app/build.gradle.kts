@@ -13,8 +13,8 @@ android {
         minSdk = 28
         targetSdk = 35
         testInstrumentationRunner = "design.dotterel.firstdraft.pocket.OutputSmokeTest"
-        versionCode = 41
-        versionName = "0.31.1"
+        versionCode = 42
+        versionName = "0.32.0"
     }
 
     compileOptions {

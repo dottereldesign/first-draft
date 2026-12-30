@@ -10,6 +10,11 @@ public sealed partial class MainWindow
 {
     sealed class RemoteTakeUpload(string file,long expected,string kind,string targetId,double start,bool timingReliable,string performer,string recordingMode,bool hardwareAec)
     {
+        public string Title {get;init;}="";
+        public string? Words {get;init;}
+        public bool LoopTake {get;init;}
+        public int Pass {get;init;}
+        public int Part {get;init;}
         public string File { get; }=file;public long Expected { get; }=expected;public string Kind { get; }=kind;public string TargetId { get; }=targetId;public double Start { get; }=start;public bool TimingReliable { get; }=timingReliable;public string Performer { get; }=performer;public string RecordingMode { get; }=recordingMode;public bool HardwareAec { get; }=hardwareAec;public string AudioHash {get;init;}="";public string BeatHash {get;init;}="";public string WritingId { get; init; }="";public long Written { get; set; }public Stopwatch Started { get; }=Stopwatch.StartNew();
     }
     RemoteStudioServer? remoteStudio;
@@ -58,9 +63,9 @@ public sealed partial class MainWindow
                     string pairingPath=RemoteStudioPairing.SessionPath(store.Root,kind,targetId);
                     var pairing=RemoteStudioPairing.Load(pairingPath);pairing.Kind=kind;pairing.TargetId=targetId;
                     string pocketPath=Path.Combine(AppContext.BaseDirectory,"mobile","FirstDraftPocket.apk");
-                    var pocketApp=File.Exists(pocketPath)?new RemoteStudioNativeApp(pocketPath,41,"0.31.1")
+                    var pocketApp=File.Exists(pocketPath)?new RemoteStudioNativeApp(pocketPath,42,"0.32.0")
                     {
-                        ReleaseNotes="The Android app is now called First Draft Pocket. Your existing recordings and desktop pairing stay in place."
+                        ReleaseNotes="Import beats on your phone, loop hands-free and keep each pass. Save a delivery with its words in Voice Stash."
                     }:null;
 
                     next=new RemoteStudioServer(Path.Combine(AppContext.BaseDirectory,"remote"),value=>RemoteAnswer(next,value),nativeSession:native,nativeApi:(command,args)=>RemoteNativeApi(next,command,args),nativeApp:pocketApp,activity:value=>RemoteProgress(next,value),pairing:pairing);
@@ -154,14 +159,29 @@ public sealed partial class MainWindow
                 if(remoteStudio==null||!remoteStudio.IsRunning)throw new InvalidOperationException("That phone session has ended. Pair again.");
                 string id=S(a,"uploadId"),kind=remoteStudioTargetKind,targetId=kind=="record"?S(a,"targetId"):remoteStudioTargetId;
                 string beatHash=S(a,"beatHash"),audioHash=S(a,"audioHash");
+                long size=(long)N(a,"size");
+                if(B(a,"instrumental"))
+                {
+                    if(kind!="record"||beatHash!=audioHash)throw new InvalidDataException("Open Studio before importing a beat.");
+                    PocketInstrumental.ValidateRequest(targetId,id,size,beatHash);
+                    kind="instrumental";
+                    var priorBeat=store.Data.Projects.Find(x=>x.Id==targetId);
+                    if(priorBeat!=null)
+                    {
+                        if(RemoteStudioServer.MediaHash(store.PathFor(priorBeat.BeatFile))!=beatHash)
+                            throw new InvalidDataException("This song already has a different instrumental.");
+                        remoteTakeResults[id]=new{projectId=targetId,beatHash};
+                        return(true,new{completed=true,offset=size});
+                    }
+                }
                 if(kind=="record"){
                     var song=store.Data.Projects.Find(x=>x.Id==targetId)??throw new InvalidDataException("Song unavailable. Recording retained on phone.");
                     if((targetId!=remoteStudioTargetId||beatHash.Length>0)&&beatHash!=RemoteStudioServer.MediaHash(store.PathFor(song.BeatFile)))
                         throw new InvalidDataException("The instrumental changed. Recording retained on phone.");
                     if(engine?.IsRecording==true||ending)throw new InvalidOperationException("Windows is recording.");
                 }
-                long size=(long)N(a,"size");double duration=RemoteTargetDuration(kind,targetId),start=Math.Clamp(N(a,"start"),kind=="record"?-2:0,duration);
-                if(!System.Text.RegularExpressions.Regex.IsMatch(id,@"\A[A-Za-z0-9_-]{8,80}\z"))throw new InvalidDataException("That phone take ID was invalid.");if(size is <45 or >120*1024*1024)throw new InvalidDataException("Keep each phone take under ten minutes.");
+                double duration=kind=="instrumental"?0:RemoteTargetDuration(kind,targetId),start=Math.Clamp(N(a,"start"),kind=="record"?-2:0,duration);
+                if(!System.Text.RegularExpressions.Regex.IsMatch(id,@"\A[A-Za-z0-9_-]{8,80}\z"))throw new InvalidDataException("That phone take ID was invalid.");if(kind!="instrumental"&&(size is <45 or >120*1024*1024))throw new InvalidDataException("The transfer part is too large. Update First Draft Pocket.");
                 if(remoteTakeResults.ContainsKey(id))return (true,new{completed=true,offset=size});
                 if(kind=="record")
                 {
@@ -177,13 +197,16 @@ public sealed partial class MainWindow
                 }
                 if(remoteTakeUploads.TryGetValue(id,out var existing))
                 {
-                    if(B(a,"resume")&&existing.Expected==size&&existing.Kind==kind&&existing.TargetId==targetId)return (true,new{offset=existing.Written,chunkLimit=RemoteTakeChunkLimit});
+                    if(B(a,"resume")&&existing.Expected==size&&existing.Kind==kind&&existing.TargetId==targetId&&existing.AudioHash==audioHash&&existing.BeatHash==beatHash)return (true,new{offset=existing.Written,chunkLimit=RemoteTakeChunkLimit});
                     remoteTakeUploads.Remove(id);try{File.Delete(existing.File);}catch{}
                 }
-                string folder=kind=="record"?Path.Combine(store.Root,"pending"):Path.Combine(store.Root,"inspo",targetId,"remote");Directory.CreateDirectory(folder);string file=Path.Combine(folder,"remote-"+id+".wav.partial");
+                string folder=kind is "record" or "instrumental"?Path.Combine(store.Root,"pending"):Path.Combine(store.Root,"inspo",targetId,"remote");Directory.CreateDirectory(folder);string file=Path.Combine(folder,"remote-"+id+".partial.wav");
                 string recordingMode=S(a,"recordingMode","raw");if(recordingMode is not ("raw" or "headphones" or "speaker_clean"))recordingMode="raw";
                 if(File.Exists(file))File.Delete(file);
-                remoteTakeUploads[id]=new RemoteTakeUpload(file,size,kind,targetId,start,B(a,"timingReliable"),Clean(S(a,"performer"),60,"Guest"),recordingMode,B(a,"hardwareAec")){WritingId=S(a,"writingId"),BeatHash=beatHash,AudioHash=audioHash};return (true,new{offset=0,chunkLimit=RemoteTakeChunkLimit});
+                remoteTakeUploads[id]=new RemoteTakeUpload(file,size,kind,targetId,start,B(a,"timingReliable"),Clean(S(a,"performer"),60,"Guest"),recordingMode,B(a,"hardwareAec")){WritingId=S(a,"writingId"),BeatHash=beatHash,AudioHash=audioHash,
+                    Title=Clean(S(a,"title"),120,"Phone instrumental"),Words=a.TryGetProperty("words",out _) ? S(a,"words") : null,
+                    LoopTake=B(a,"loopTake"),Pass=(int)Math.Clamp(N(a,"pass"),1,999999),Part=(int)Math.Clamp(N(a,"part"),1,999999)};
+                return (true,new{offset=0,chunkLimit=RemoteTakeChunkLimit});
             }
             case "remoteStash":
                 RemoteRecordProject();
@@ -193,7 +216,7 @@ public sealed partial class MainWindow
                 var project=RemoteRecordProject();
                 string editAction=S(a,"action");
                 if(editAction=="catalog")
-                    return (true,new{current=project.Id,stashRevision=store.Data.Stash.Revision,songs=store.Data.Projects.Where(x=>!string.IsNullOrWhiteSpace(x.BeatFile)).Select(x=>new{id=x.Id,name=x.Name,bpm=x.Bpm}).ToArray()});
+                    return (true,new{current=project.Id,voiceStash=true,stashRevision=store.Data.Stash.Revision,songs=store.Data.Projects.Where(x=>!string.IsNullOrWhiteSpace(x.BeatFile)).Select(x=>new{id=x.Id,name=x.Name,bpm=x.Bpm}).ToArray()});
                 if(editAction=="offline"||B(a,"offline")&&(editAction is "renameTake" or "moveTake" or "trashTake" or "assignTake")){
                     project=store.Data.Projects.Find(x=>x.Id==S(a,"targetId"))??throw new InvalidDataException("Song unavailable.");
                     if(editAction=="offline")return await HandleRemoteStudio("libraryMix",a);
@@ -283,7 +306,10 @@ public sealed partial class MainWindow
                     // The stable take ID here is the phone upload ID when available, preventing a doubled latest take.
                     var bytes=new FileInfo(file).Length;
                     var sha256=await Task.Run(()=>RemoteStudioServer.MediaHash(file));
-                    assets.Add(new{bytes,sha256,id=string.IsNullOrEmpty(take.RemoteUploadId)?take.Id:take.RemoteUploadId,kind="take",label=take.Name,url=session.AddReviewAsset("shared-"+take.Id,file),start,sourceOffset=offset,duration,gain=(take.Role=="instrument"?1:project.VocalGain)*take.Gain,enabled=true});
+                    var originalPath=store.PathFor(take.File);
+                    var sourceSha256=!offline||string.IsNullOrEmpty(take.RemoteUploadId)?"":file==originalPath?sha256:
+                        await Task.Run(()=>RemoteStudioServer.MediaHash(originalPath));
+                    assets.Add(new{bytes,sha256,sourceSha256,id=string.IsNullOrEmpty(take.RemoteUploadId)?take.Id:take.RemoteUploadId,kind="take",label=take.Name,url=session.AddReviewAsset("shared-"+take.Id,file),start,sourceOffset=offset,duration,gain=(take.Role=="instrument"?1:project.VocalGain)*take.Gain,enabled=true});
                     }
                     catch(Exception error)when(remoteStudio==session)
                     {
@@ -316,7 +342,18 @@ public sealed partial class MainWindow
                 {
                     if(upload.AudioHash.Length>0&&RemoteStudioServer.MediaHash(upload.File)!=upload.AudioHash)
                         throw new InvalidDataException("Incomplete audio transfer.");
-                    var audio=await Task.Run(()=>AudioData.Load(upload.File));if(audio.Duration is <.05 or >600)throw new InvalidDataException("Keep each phone take between a moment and ten minutes.");
+                    if(upload.Kind=="instrumental")
+                    {
+                        var imported=await Task.Run(()=>PocketInstrumental.Prepare(upload.File,upload.TargetId,upload.Title));
+                        if(remoteStudioTargetKind!="record"||engine?.IsRecording==true||ending)
+                            throw new InvalidOperationException("Studio is busy. Pocket will retry.");
+                        store.CommitImport(imported,upload.File,moveTemporaryFile:true,select:false);
+                        PushState();
+                        object result=new{projectId=imported.Id,beatHash=upload.BeatHash};
+                        remoteTakeResults[id]=result;
+                        return(true,result);
+                    }
+                    var audio=await Task.Run(()=>AudioData.Load(upload.File));if(audio.Duration is <.05 or >600)throw new InvalidDataException("Invalid recording part. Update First Draft Pocket.");
                     if(upload.Kind=="record")
                     {
                         var project=store.Data.Projects.Find(x=>x.Id==upload.TargetId)??throw new InvalidDataException("That recording project no longer exists.");
@@ -329,11 +366,18 @@ public sealed partial class MainWindow
                         var selected=upload.WritingId;
                         bool linked=selected.Length>0&&(selected==project.WritingId||project.Takes.Any(t=>!t.Deleted&&(t.AssignedWritingId??t.DraftWritingId??t.WritingId)==selected));
                         var writing=store.Data.Writings.Find(x=>x.Id==(linked?selected:project.WritingId));
-                        var take=RecordingTake.Create(project,writing,writing?.Text);
+                        var take=RecordingTake.Create(project,writing,upload.Words??writing?.Text);
+                        if(upload.Words!=null&&writing==null)take.Words=upload.Words;
                         if(linked)take.AssignedWritingId=writing?.Id;
                         int sequence=TakeNames.Number(take.Name);take.Performer=Clean(upload.Performer,60,"Guest");take.Name=$"{take.Performer} {sequence:D2}";take.Anchor=take.Start=upload.Start;take.TimingWarning=!upload.TimingReliable;take.RemoteUploadId=id;take.Gain=PhoneTakeGain(audio);take.RecordingMode=upload.RecordingMode;take.HardwareAec=upload.HardwareAec;
+                        if(upload.LoopTake){take.Included=false;take.Name+=$" · Pass {upload.Pass}";}
+                        if(upload.Part>1)take.Name+=$" · Part {upload.Part}";
                         string recordDestination=store.PathFor(take.File);Directory.CreateDirectory(Path.GetDirectoryName(recordDestination)!);File.Move(upload.File,recordDestination,false);
-                        try{store.Journal(project,take);store.Finish(project,take);}catch{if(!project.Takes.Any(x=>x.Id==take.Id))try{File.Delete(recordDestination);}catch{}throw;}
+                        try{
+                            store.Journal(project,take);
+                            var takeWaveform=await Task.Run(()=>audio.Waveform());
+                            store.CommitTake(project,take,audio,takeWaveform,createDraft:!upload.LoopTake,selectDraft:false);
+                        }catch{if(!project.Takes.Any(x=>x.Id==take.Id))try{File.Delete(recordDestination);}catch{}throw;}
                         if(upload.RecordingMode=="speaker_clean")try
                         {
                             Post(new{type="busy",message="Building the reversible Speaker Clean version…"});

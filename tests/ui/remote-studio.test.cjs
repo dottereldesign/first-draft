@@ -79,7 +79,7 @@ test('Record mode streams only the instrumental and imports phone audio as a nor
  assert.match(desktop,/remoteTargetKind==='record'\)return \[recordRemoteAudio\]/);assert.match(desktop,/recordRemoteAudio\.src=item\.audioUrl/);
  assert.match(desktop,/capabilities:\{stems:false,latestTake:false,recordToProject:true\}/);assert.doesNotMatch(desktop,/Mix\(.*"song".*remote/i);
  assert.match(native,/playKind=="remote-song"/);assert.match(native,/playback\.Play\(Mix\(project,"song"\),position,project\.Duration\)/);assert.match(native,/Math\.Abs\(playback\.Position-position\)>\.35/);
- assert.match(native,/RecordingTake\.Create\(project,writing,writing\?\.Text\)/);assert.match(native,/store\.Journal\(project,take\);store\.Finish\(project,take\)/);
+ assert.match(native,/RecordingTake\.Create\(project,writing,upload\.Words\?\?writing\?\.Text\)/);assert.match(native,/store\.Journal\(project,take\);[\s\S]*store\.CommitTake\(project,take,audio,takeWaveform,createDraft:!upload.LoopTake/);
  assert.match(native,/TakeLyrics\.Select\(store\.Data,project,take\)/);assert.match(native,/take\.TimingWarning=!upload\.TimingReliable/);
 });
 
@@ -147,7 +147,7 @@ test('First Draft Pocket uses local cached playback and resumable HTTP take uplo
  const service=fs.readFileSync(path.join(root,'../android','app','src','main','java','design','dotterel','firstdraft','pocket','StudioService.java'),'utf8');
  assert.match(native,/api\/manifest/);assert.match(native,/api\/instrumental/);assert.match(native,/Accept-Ranges: bytes/);
  assert.match(client,/instrumentalSha256/);assert.match(client,/Range/);assert.match(client,/offset/);assert.match(client,/resume/);
- assert.match(service,/instrumental\.cache/);assert.match(service,/Recording locally · network can disconnect/);assert.match(service,/retryPending/);
+ assert.match(service,/instrumental\.cache/);assert.match(service,/RecordingJournal\.save\(activeMeta,metadata\)/);assert.match(service,/recordings\.publish\(meta\)/);assert.match(service,/retryPending/);
  assert.match(native,/localUrls=LocalNetworkUrls/);assert.match(native,/api\/control/);assert.match(client,/privateHttp/);assert.match(client,/fallbackUrl/);
  assert.match(client,/retryAfterSeconds/);assert.match(service,/scheduleRetry/);assert.match(service,/uploadsInFlight/);assert.match(service,/mirrorTransport/);
  assert.match(native,/api\/transport/);assert.match(client,/fetchTransport/);assert.match(service,/exchangeTransport/);assert.match(service,/lastDesktopTransportRevision/);
@@ -248,7 +248,9 @@ test('Studio sync follows only linked pages and remembers the selected writing o
  assert.match(activity,/optJSONArray\("alternatives"\)/);
  assert.match(service,/refreshSharedTakes\(mix\)/);assert.match(service,/asset\.id\.equals\(latestTakeId\)/);
  assert.match(service,/put\("writingId",selectedWriting\)/);
- assert.match(client,/put\("writingId",writingId\)/);assert.match(native,/if\(linked\)take.AssignedWritingId/);
+ assert.match(service,/metadata\.put\("words",page\.optString\("text"\)\)/);
+ assert.match(client,/"writingId","start".*"words"/);assert.match(client,/begin\.put\(key,saved\.get\(key\)\)/);
+ assert.match(native,/if\(linked\)take.AssignedWritingId/);
 });
 
 test('a paired Studio follows the last song opened while a previous request finishes',async()=>{

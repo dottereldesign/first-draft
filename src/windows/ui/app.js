@@ -146,6 +146,7 @@ function showTakeMenu(e,t){
  if(transport.recording)return;contextTake=t;lyricUI.close();const menu=$('takeMenu');menu.hidden=false;
  $('menuAddLyrics').textContent=(t.assignedWritingId||t.draftWritingId)?'Edit lyrics':'Add lyrics';$('menuAddLyrics').disabled=t.deleted;
  $('menuAssignLyrics').disabled=t.deleted||!state.writings.length;
+ $('menuVoiceStash').disabled=t.deleted;
  $('menuDuplicateTake').disabled=t.deleted;
  $('menuEffects').disabled=t.deleted;$('menuCompare').disabled=t.deleted||(project?.takes.filter(x=>!x.deleted).length??0)<2;
  $('menuTrashLabel').textContent=t.deleted?'Restore from trash':'Move to trash';$('menuTrashTake').classList.toggle('restore',!!t.deleted);$('menuTrashIcon').toggleAttribute('hidden',!!t.deleted);$('menuRestoreIcon').toggleAttribute('hidden',!t.deleted);
@@ -157,6 +158,7 @@ async function addTakeLyrics(t){if(!t||t.deleted)return;cancelRecordingGesture()
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#takeMenu'))closeTakeMenu();});
 document.addEventListener('scroll',closeTakeMenu,true);
 $('menuAddLyrics').onclick=()=>addTakeLyrics(contextTake);
+$('menuVoiceStash').onclick=()=>{const t=contextTake;closeTakeMenu();if(t&&!t.deleted)window.lyricStash.stashTake(t);};
 $('menuTakeDetails').onclick=()=>{const t=contextTake;closeTakeMenu();if(t)openTake(t,project.id);};
 $('menuDuplicateTake').onclick=async()=>{
  const t=contextTake;closeTakeMenu();if(!t||t.deleted||transport.recording)return;
@@ -207,6 +209,7 @@ function render(){
  $('recordMode').setAttribute('aria-pressed',String(state.mode==='record'||state.mode==='write'));
  $('inspoMode').setAttribute('aria-pressed',String(state.mode==='inspo'));
  $('loopButton').hidden=state.mode==='write'&&!!state.writingTakeId;
+ $('loopTakes').hidden=state.mode!=='record';
  $('recordButton').disabled=!project||state.mode!=='record';$('hearVocals').checked=state.hearVocals;
  $('recordRemoteDock').hidden=state.mode!=='record';['exportButton','playButton','stopButton','bpmButton','keyButton','recordRemoteButton'].forEach(id=>$(id).disabled=!project);
  updateZoomControl();$('grid').checked=project?.grid??false;
@@ -593,7 +596,7 @@ function renderTransport(){
  }
  for(const level of mixerLevels)level.setDisabled(!project||transport.recording);
  renderMeter();
- if(transport.recording)text('status','Recording · release to save · F8 flags a problem');else if(recordMode&&Number.isFinite(transport.pausedAt))text('status','Paused · Space resumes · Hold Space to record here · Stop returns to your marker');else if(recordMode&&transport.playing&&transport.takeLoop)text('status','Looping '+(loopingName||'take')+' with the beat · click again to stop');else if(transport.playing)text('status',(transport.playKind==='timeline'?'Playing '+timelinePlaybackLabel():transport.playKind==='remote-song'?'Playing First Draft Pocket session · Windows includes ticked takes':transport.playKind==='writing'?'Playing writing reference':transport.playKind==='song'?'Playing song · includes ticked takes':transport.playKind==='beat'?'Playing instrumental only':transport.playKind==='comparison'?'Comparing takes · shared song position':transport.playKind==='effects'?'Previewing voice preset':'Auditioning one take')+' · anchor '+fmt(project?.anchor,true));else if(!document.querySelector('dialog[open], [popover]:popover-open'))text('status',transport.error??(writeMode?'Writing stays saved on this computer':state?.mode==='library'?'Double-click a track to open it · Ctrl + A selects visible tracks · Delete removes the selection':state?.mode==='inspo'?'Inspo is ready when the idea is.':'Tap Space to play / stop · hold Space to record'));
+ if(transport.recording)text('status',transport.loopRecording?'Loop takes · click Save passes or Stop when you’re done':'Recording · release to save · F8 flags a problem');else if(recordMode&&Number.isFinite(transport.pausedAt))text('status','Paused · Space resumes · Hold Space to record here · Stop returns to your marker');else if(recordMode&&transport.playing&&transport.takeLoop)text('status','Looping '+(loopingName||'take')+' with the beat · click again to stop');else if(transport.playing)text('status',(transport.playKind==='timeline'?'Playing '+timelinePlaybackLabel():transport.playKind==='remote-song'?'Playing First Draft Pocket session · Windows includes ticked takes':transport.playKind==='writing'?'Playing writing reference':transport.playKind==='song'?'Playing song · includes ticked takes':transport.playKind==='beat'?'Playing instrumental only':transport.playKind==='comparison'?'Comparing takes · shared song position':transport.playKind==='effects'?'Previewing voice preset':'Auditioning one take')+' · anchor '+fmt(project?.anchor,true));else if(!document.querySelector('dialog[open], [popover]:popover-open'))text('status',transport.error??(writeMode?'Writing stays saved on this computer':state?.mode==='library'?'Double-click a track to open it · Ctrl + A selects visible tracks · Delete removes the selection':state?.mode==='inspo'?'Inspo is ready when the idea is.':'Tap Space to play / stop · hold Space to record'));
  if(typeof renderQuickControls==='function')renderQuickControls();
 }
 function beginTrim(e,t,side,clip,lane){
@@ -624,21 +627,28 @@ function cancelPunch(token=punchToken){
  if(!token||token!==punchToken)return;
  punchToken=0;window.chrome?.webview?.postMessage({command:'cancelPunch',args:{token}});
 }
+let loopCapture=false;
 function recordHint(){
  const button=$('recordButton'),title=button.querySelector('span');
  const phase=savingTake?'saving':transport.recording?'recording':held?'starting':spaceGesture.phase==='pending'?'pending':'ready';
+ const loopButton=$('loopTakes'),continuous=loopCapture&&(held||transport.loopRecording);
+ loopButton.textContent=continuous?'■ Save passes':'Loop takes';
+ loopButton.setAttribute('aria-pressed',String(!!continuous));
+ loopButton.disabled=!project||!!savingTake||(!continuous&&(held||transport.recording||spaceGesture.phase!=='idle'));
+ loopButton.title=continuous?'Stop and save each pass separately':transport.takeLoop||project?.loop?'Record the current loop until you stop':'Repeat the whole instrumental and record every pass';
+ button.disabled=!project||state?.mode!=='record'||!!continuous;
  const typing=!!document.activeElement?.closest?.('#lyricsPanel [contenteditable=true],.takeName');
- const label=phase==='saving'?'Saving…':phase==='recording'?'Release to save':phase==='starting'?'Starting…':phase==='pending'?'Keep holding…':typing?'Hold Ctrl + Space':'Hold Space to record';
+ const label=phase==='saving'?'Saving…':phase==='recording'?(continuous?'Recording passes':'Release to save'):phase==='starting'?'Starting…':phase==='pending'?'Keep holding…':typing?'Hold Ctrl + Space':'Hold Space to record';
  if(title&&title.textContent!==label)title.textContent=label;
  if(button.dataset.phase!==phase)button.dataset.phase=phase;
 }
-async function startRecording(fromPlayback=transport.playing&&!transport.recording,explicit=false){
+async function startRecording(fromPlayback=transport.playing&&!transport.recording,explicit=false,loopTakes=false){
  if(held||trimDragging||reorderDragging||(!explicit&&editable(document.activeElement))||document.querySelector('dialog[open], [popover]:popover-open')||state?.mode!=='record')return;
  if(!project){toast('Add an instrumental to start recording.');return;}
  if(transport.inputReady===false||transport.outputReady===false){
   cancelPunch();toast(transport.error||'Choose your microphone and playback device in Audio devices.',true);return;
  }
- held=true;recordHint();
+ window.voiceStash?.stop();loopCapture=loopTakes;held=true;recordHint();
  if(explicit&&fromPlayback)preparePunch();
  const attempt=++recordingAttempt,projectId=project.id,retry=!!savingTake||transport.recording,pressToken=punchToken;
  try{
@@ -647,7 +657,7 @@ async function startRecording(fromPlayback=transport.playing&&!transport.recordi
   for(const level of mixerLevels)level.flush();
   await flushWriting();
   if(held&&attempt===recordingAttempt&&state.mode==='record'&&project?.id===projectId){
-   await request('recordBegin',{projectId,attempt,retry,pressToken,words:selectedWords||selectedWriting()?.text||'',fromPlayback});
+   await request('recordBegin',{projectId,attempt,retry,pressToken,loopTakes,words:selectedWords||selectedWriting()?.text||'',fromPlayback});
   }
  }catch(e){
   if(recordingAttempt===attempt){held=false;spaceGesture.cancel();recordHint();}
@@ -708,6 +718,10 @@ function leaveWindow(){immediateSpace=false;savingTake=false;finishTrimEdit?.();
 window.addEventListener('blur',leaveWindow);document.addEventListener('visibilitychange',()=>{if(document.hidden)leaveWindow();});
 function scheduleWritingSafetySave(){setTimeout(()=>{if(writingDrafts.size)flushWriting().catch(()=>{});scheduleWritingSafetySave();},30000);}
 scheduleWritingSafetySave();
+$('loopTakes').onclick=()=>{
+ if(loopCapture&&held){endRecording();return;}
+ if(!held&&!transport.recording&&!savingTake&&spaceGesture.phase==='idle')startRecording(false,true,true);
+};
 const rb=$('recordButton');rb.onpointerdown=e=>{if(e.button===0&&!held&&spaceGesture.phase==='idle'){e.preventDefault();rb.focus();rb.setPointerCapture(e.pointerId);startRecording(transport.playing&&!transport.recording&&!savingTake,true);}};rb.onpointerup=rb.onpointercancel=e=>{if(rb.hasPointerCapture(e.pointerId))endRecording();};
 rb.onlostpointercapture=()=>{if(!immediateSpace&&spaceGesture.phase==='idle')endRecording();};
 async function switchMode(mode){await finishTrimEdit?.();finishReorderEdit?.(false);lyricUI.close();cancelRecordingGesture();await flushWriting();await send('mode',{mode});}

@@ -75,7 +75,7 @@ final class SessionClient {
 
     static Manifest fetchUpdate(String raw)throws Exception{
         String base=normalize(raw);
-        return new Manifest(base,"",new JSONObject(request("GET",new URL(base+"api/app-update"),null,null)));
+        return new Manifest(base,"",new JSONObject(readOffer(new URL(base+"api/app-update"))));
     }
     // Never carry another PC's saved address over to a new pairing.
     static boolean samePair(String base,String candidate){
@@ -93,12 +93,23 @@ final class SessionClient {
         if(!alternate.isEmpty()&&!reachable(base)&&reachable(alternate)){
             String temp=base;base=alternate;alternate=temp;
         }
-        JSONObject json=new JSONObject(request("GET",new URL(base+"api/manifest?quick=1"),null,null));
+        JSONObject json=new JSONObject(readOffer(new URL(base+"api/manifest?quick=1")));
         int protocol=json.optInt("protocol",0);
         if(protocol<1||protocol>2)throw new Exception("This desktop build uses an incompatible phone protocol.");
         Manifest result=new Manifest(base,alternate,json);
         learnRoutes(result,base,json.optJSONArray("localUrls"));
         return result;
+    }
+
+    // A truncated offer is a safe read to repeat. Never replay a write here.
+    static String readOffer(URL url)throws Exception{
+        for(int attempt=0;;attempt++){
+            try{return request("GET",url,null,null);}
+            catch(java.net.ProtocolException|java.io.EOFException interrupted){
+                if(attempt>=2)throw interrupted;
+                Thread.sleep(100L<<attempt);
+            }
+        }
     }
 
     private static boolean reachable(String base){
@@ -170,6 +181,11 @@ final class SessionClient {
                         if(expectedBytes>0&&start!=(status==206?end+1:expectedBytes))throw new java.io.IOException("The private download was incomplete.");
                         retries=0;
                     }catch(java.io.IOException interrupted){
+                        // A dropped connection near the end of a big beat
+                        // should cost one range request, not the whole file.
+                        // Only reuse bytes when the final hash is known.
+                        if(attempt==0&&resumeAllowed&&!expectedSha256.isEmpty()&&start>offset&&
+                            start<expectedBytes&&partial.length()==start&&retries++<2)continue;
                         if(attempt==0||retries++>=2)throw interrupted;
                         try(RandomAccessFile file=new RandomAccessFile(partial,"rw")){file.setLength(offset);}
                         start=offset;
@@ -197,9 +213,25 @@ final class SessionClient {
         return result;
     }
     static final class UploadPaused extends java.io.IOException {}
-    static JSONObject uploadTake(Manifest manifest,String id,String writingId,File wav,double start,boolean reliable,String performer,String recordingMode,boolean hardwareAec,String beatHash,java.util.function.BooleanSupplier paused,Progress progress)throws Exception{
-        JSONObject begin=new JSONObject().put("targetId",manifest.targetId).put("uploadId",id).put("writingId",writingId).put("start",start).put("size",wav.length()).put("timingReliable",reliable).put("resume",true).put("performer",performer).put("recordingMode",recordingMode).put("hardwareAec",hardwareAec);
+    static JSONObject uploadTake(Manifest manifest,JSONObject saved,File wav,java.util.function.BooleanSupplier paused,Progress progress)throws Exception{
+        String beatHash=saved.optString("beatHash");
+        JSONObject begin=new JSONObject().put("targetId",manifest.targetId).put("uploadId",saved.getString("id"))
+            .put("size",wav.length()).put("resume",true);
+        for(String key:new String[]{"writingId","start","timingReliable","performer","recordingMode","hardwareAec","loopTake","pass","part","performance","words"})
+            if(saved.has(key))begin.put(key,saved.get(key));
         if(!beatHash.isEmpty())begin.put("beatHash",beatHash).put("audioHash",sha256(wav));
+        return upload(manifest,begin,wav,paused,progress);
+    }
+    static JSONObject uploadBeat(Manifest link,JSONObject page,File file,java.util.function.BooleanSupplier paused)throws Exception{
+        String id=page.getString("targetId"),hash=page.getString("instrumentalSha256");
+        JSONObject begin=new JSONObject().put("targetId",id).put("uploadId","beat-"+id)
+            .put("instrumental",true).put("title",page.getString("title")).put("size",file.length())
+            .put("beatHash",hash).put("audioHash",hash).put("resume",true);
+        return upload(link,begin,file,paused,(n,total)->{});
+    }
+    private static JSONObject upload(Manifest manifest,JSONObject begin,File wav,java.util.function.BooleanSupplier paused,Progress progress)throws Exception{
+        String id=begin.getString("uploadId");
+        if(paused.getAsBoolean())throw new UploadPaused();
         JSONObject state=new JSONObject(request(manifest,"POST","api/takes/begin",begin.toString().getBytes(StandardCharsets.UTF_8),"application/json"));
         if(state.optBoolean("completed"))return finish(manifest,id);
         long offset=Math.max(0,Math.min(wav.length(),state.optLong("offset",0)));int chunk=Math.min(512*1024,Math.max(64*1024,state.optInt("chunkLimit",512*1024)));
@@ -309,5 +341,5 @@ final class SessionClient {
     }
     private static String slash(String value){return value.endsWith("/")?value:value+"/";}
     private static String read(InputStream input)throws Exception{try(input;ByteArrayOutputStream output=new ByteArrayOutputStream()){byte[] buffer=new byte[8192];int count;while((count=input.read(buffer))>=0)output.write(buffer,0,count);return new String(output.toByteArray(),StandardCharsets.UTF_8);}}
-    private static String sha256(File file)throws Exception{MessageDigest digest=MessageDigest.getInstance("SHA-256");try(InputStream input=new FileInputStream(file)){byte[] buffer=new byte[64*1024];int count;while((count=input.read(buffer))>=0)digest.update(buffer,0,count);}StringBuilder value=new StringBuilder();for(byte b:digest.digest())value.append(String.format("%02x",b));return value.toString();}
+    static String sha256(File file)throws Exception{MessageDigest digest=MessageDigest.getInstance("SHA-256");try(InputStream input=new FileInputStream(file)){byte[] buffer=new byte[64*1024];int count;while((count=input.read(buffer))>=0)digest.update(buffer,0,count);}StringBuilder value=new StringBuilder();for(byte b:digest.digest())value.append(String.format("%02x",b));return value.toString();}
 }

@@ -89,6 +89,8 @@ public class PhonePadAssignment
 }
 public class Take
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public RecordingLoop? RecordingLoop {get;set;}
     public string Role { get; set; } = "vocal";
     public DerivedRecipe? Derivation { get; set; }
     public TakeTranscript? Transcript { get; set; }

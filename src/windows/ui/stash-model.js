@@ -44,9 +44,10 @@
  function filter(entries,query,nearBpm){
   const tokens=query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return entries.filter(e=>{
-   if(nearBpm>0&&(!e.bpm||Math.abs(e.bpm-nearBpm)>5))return false;
+   const voices=e.voices||[];
+   if(nearBpm>0&&![e.bpm,...voices.map(v=>v.bpm)].some(bpm=>bpm>0&&Math.abs(bpm-nearBpm)<=5))return false;
    if(!tokens.length)return true;
-   const terms=[e.text,e.title,e.song,e.bpm?e.bpm+' bpm':''].join(' ').toLowerCase();
+   const terms=[e.text,e.title,e.song,e.bpm?e.bpm+' bpm':'',...voices.map(v=>v.label+' '+v.bpm+' bpm')].join(' ').toLowerCase();
    return tokens.every(token=>terms.includes(token));
   }).sort((a,b)=>Number(b.pinned)-Number(a.pinned));
  }

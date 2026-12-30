@@ -56,7 +56,7 @@ import java.util.List;
 import java.util.Locale;
 public final class MainActivity extends ComponentActivity implements StudioService.Listener {
     private final int bg=Color.rgb(9,14,12),panel=Color.rgb(21,29,25),raised=Color.rgb(34,43,39),line=Color.rgb(54,65,60),text=Color.rgb(245,246,242),muted=Color.rgb(151,161,155),mint=Color.rgb(111,220,163),amber=Color.rgb(230,153,55),red=Color.rgb(239,77,87);
-    private StudioService service;private String pendingUrl="",mixerKey="",lastCover="";private LinearLayout updateNotice;private TextView updateNoticeText;private Button updateNoticeInstall;private File pendingUpdate;private EditText session,performer;private TextView state,title,time,pending,connection,bpmView,takeIndicator,echoStatus,cleanScore;private ProgressBar progress;private ImageView cover;private Button play,record,update;private LinearLayout pairPanel,mixerList,recordDock;private FrameLayout pages;private TakeTimelineView timeline;private final Button[] modeButtons=new Button[3],recordModeButtons=new Button[3];private final List<Button> muteButtons=new ArrayList<>(),soloButtons=new ArrayList<>();private boolean bound,editingName;
+    private StudioService service;private String pendingUrl="",mixerKey="",lastCover="";private LinearLayout updateNotice;private TextView updateNoticeText;private Button updateNoticeInstall;private File pendingUpdate;private EditText session,performer;private TextView state,title,time,pending,connection,bpmView,takeIndicator,echoStatus,cleanScore;private ProgressBar progress;private ImageView cover;private Button play,record,update,loopButton,loopMenu;private LinearLayout pairPanel,mixerList,recordDock;private FrameLayout pages;private TakeTimelineView timeline;private final Button[] modeButtons=new Button[3],recordModeButtons=new Button[3];private final List<Button> muteButtons=new ArrayList<>(),soloButtons=new ArrayList<>();private boolean bound,editingName;
     private StudioService.Snapshot lastSnapshot;
     private View playerView,bottomNavigation;
     private final View[] studioViews=new View[5];
@@ -70,8 +70,8 @@ public final class MainActivity extends ComponentActivity implements StudioServi
     private final ActivityResultLauncher<ScanOptions> qrScanner=registerForActivityResult(new ScanContract(),this::scanned);
     private final ActivityResultLauncher<String[]> permissionRequest=registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),result->{if(!hasMic())state.setText("Microphone permission is required to record.");else if(service!=null&&lastSnapshot!=null&&lastSnapshot.ready&&!lastSnapshot.recording)service.toggleRecord();});
     private final ServiceConnection connectionService=new ServiceConnection(){@Override public void onServiceConnected(ComponentName name,IBinder binder){service=((StudioService.LocalBinder)binder).service();service.setListener(MainActivity.this);pairPending();service.checkOnOpen();}@Override public void onServiceDisconnected(ComponentName name){service=null;state.setText("Studio disconnected · reopen First Draft Pocket.");}};
-    @Override public void onCreate(Bundle saved){super.onCreate(saved);Window window=getWindow();WindowCompat.setDecorFitsSystemWindows(window,false);window.setStatusBarColor(Color.TRANSPARENT);window.setNavigationBarColor(Color.TRANSPARENT);window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);buildUi();if(saved!=null){pairExpanded=saved.getBoolean("pairExpanded");showStudioTab(Math.max(0,Math.min(4,saved.getInt("studioTab"))));}if(saved==null){readDeepLink(getIntent());}startAndBind();}
-    @Override protected void onSaveInstanceState(Bundle saved){saved.putInt("studioTab",studioTab);saved.putBoolean("pairExpanded",pairExpanded);super.onSaveInstanceState(saved);}
+    @Override public void onCreate(Bundle saved){super.onCreate(saved);Window window=getWindow();WindowCompat.setDecorFitsSystemWindows(window,false);window.setStatusBarColor(Color.TRANSPARENT);window.setNavigationBarColor(Color.TRANSPARENT);window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);buildUi();if(saved!=null){exportId=saved.getString("exportId","");pairExpanded=saved.getBoolean("pairExpanded");showStudioTab(Math.max(0,Math.min(4,saved.getInt("studioTab"))));}if(saved==null){readDeepLink(getIntent());}startAndBind();}
+    @Override protected void onSaveInstanceState(Bundle saved){saved.putString("exportId",exportId);saved.putInt("studioTab",studioTab);saved.putBoolean("pairExpanded",pairExpanded);super.onSaveInstanceState(saved);}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);readDeepLink(intent);if(service!=null&&!pendingUrl.isEmpty()){String value=pendingUrl;pendingUrl="";session.setText(value);service.pair(value);}}
     @Override protected void onResume(){super.onResume();foreground=true;if(service!=null)service.checkOnOpen();if(pendingUpdate!=null&&lastSnapshot!=null&&!lastSnapshot.recording&&getPackageManager().canRequestPackageInstalls()&&!lastSnapshot.playing&&!lastSnapshot.updateVersion.equals(getSharedPreferences("updates",MODE_PRIVATE).getString("dismissedVersion","")))installUpdate(pendingUpdate);}
     @Override protected void onDestroy(){if(service!=null)service.setListener(null);if(bound)try{unbindService(connectionService);}catch(Exception ignored){}super.onDestroy();}
@@ -80,6 +80,18 @@ public final class MainActivity extends ComponentActivity implements StudioServi
     private boolean hasMic(){return checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;}
     private void requestPermissionsIfNeeded(){List<String> permissions=new ArrayList<>();if(!hasMic())permissions.add(Manifest.permission.RECORD_AUDIO);if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)permissions.add(Manifest.permission.POST_NOTIFICATIONS);if(!permissions.isEmpty())permissionRequest.launch(permissions.toArray(new String[0]));}
     private void startAndBind(){if(bound)return;Intent intent=new Intent(this,StudioService.class);startForegroundService(intent);bound=bindService(intent,connectionService,Context.BIND_AUTO_CREATE);}
+    private final ActivityResultLauncher<String[]> pickAudio=registerForActivityResult(
+        new ActivityResultContracts.OpenDocument(),uri->{
+            if(uri!=null&&service!=null){showStudioTab(0);service.importBeat(uri);}
+        });
+    private Button importButton(){
+        Button add=button("+  Import instrumental",raised);
+        add.setOnClickListener(v->{
+            if(lastSnapshot!=null&&lastSnapshot.recording){toast("Save this take before importing.");return;}
+            pickAudio.launch(new String[]{"audio/*"});
+        });
+        return add;
+    }
     private void scanSession(){qrScanner.launch(new ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Scan the QR in First Draft Studio").setBeepEnabled(false).setOrientationLocked(false));}
     private void scanned(ScanIntentResult result){if(result.getContents()!=null){pairExpanded=false;acceptSession(result.getContents());}else state.setText("Scan cancelled · scan again whenever you are ready.");}
     private void acceptSession(String raw){String value=raw==null?"":raw.trim();try{Uri uri=Uri.parse(value);if(isPairLink(uri))value=uri.getQueryParameter("url");}catch(Exception ignored){}if(value==null||value.isBlank()){state.setText("That QR does not contain a First Draft Pocket session.");return;}pendingUrl=value;session.setText(value);startAndBind();pairPending();}
@@ -97,7 +109,13 @@ public final class MainActivity extends ComponentActivity implements StudioServi
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgressTintList(ColorStateList.valueOf(mint));root.addView(progress,box(-1,dp(3),0,dp(4),0,0));pending=label("",13,mint);pending.setOnClickListener(v->showQueue());pending.setPadding(0,dp(6),0,dp(6));pending.setVisibility(View.GONE);root.addView(pending,box(-1,-2,0,dp(4),0,0));
         updateNotice=column();updateNotice.setPadding(dp(12),dp(8),dp(12),dp(8));updateNotice.setBackground(round(panel,12));updateNoticeText=label("",13,text);updateNoticeText.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);updateNotice.addView(updateNoticeText);LinearLayout updateActions=row();updateNoticeInstall=button("Update",mint);updateNoticeInstall.setTextColor(Color.BLACK);updateNoticeInstall.setOnClickListener(v->{if(pendingUpdate!=null)installUpdate(pendingUpdate);else if(service!=null)service.downloadUpdate();});Button updateLater=button("Later",Color.TRANSPARENT);updateLater.setOnClickListener(v->{if(lastSnapshot!=null)getSharedPreferences("updates",MODE_PRIVATE).edit().putString("dismissedVersion",lastSnapshot.updateVersion).apply();updateNotice.setVisibility(View.GONE);});updateActions.addView(updateNoticeInstall,new LinearLayout.LayoutParams(0,dp(44),1));updateActions.addView(updateLater,new LinearLayout.LayoutParams(0,dp(44),1));updateNotice.addView(updateActions);updateNotice.setVisibility(View.GONE);root.addView(updateNotice,box(-1,-2,dp(6),0,0,0));
         pages=new FrameLayout(this);root.addView(pages,new LinearLayout.LayoutParams(-1,0,1));pages.addView(studioPage(),new FrameLayout.LayoutParams(-1,-1));
-        recordDock=column();record=button("●  TAP TO RECORD",red);record.setTextSize(15);record.setTypeface(Typeface.DEFAULT_BOLD);record.setOnClickListener(v->{v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);savePerformer();if(!hasMic()){requestPermissionsIfNeeded();return;}if(service!=null){service.toggleRecord();}});record.setLongClickable(false);record.setOnLongClickListener(v->true);recordDock.addView(record,new LinearLayout.LayoutParams(-1,dp(56)));root.addView(recordDock,box(-1,dp(56),dp(8),0,0,0));
+        recordDock=row();
+        loopButton=button("↻  Loop beat",raised);
+        loopButton.setOnClickListener(v->{if(service!=null)service.setBeatLoop(service.isLooping()?-1:0);});
+        loopMenu=icon("⌄","Choose a loop for recording takes");loopMenu.setOnClickListener(v->loopOptions());
+        recordDock.addView(loopButton,box(dp(94),dp(56),0,0,0,dp(3)));
+        recordDock.addView(loopMenu,box(dp(44),dp(56),0,0,0,dp(7)));
+        record=button("●  TAP TO RECORD",red);record.setTextSize(15);record.setTypeface(Typeface.DEFAULT_BOLD);record.setOnClickListener(v->{v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);savePerformer();if(!hasMic()){requestPermissionsIfNeeded();return;}if(service!=null){service.toggleRecord();}});record.setLongClickable(false);record.setOnLongClickListener(v->true);recordDock.addView(record,new LinearLayout.LayoutParams(0,dp(56),1));root.addView(recordDock,box(-1,dp(56),dp(8),0,0,0));
         playerView=playerCard();root.addView(playerView,box(-1,dp(116),dp(8),0,0,0));bottomNavigation=dock();root.addView(bottomNavigation,box(-1,dp(64),dp(8),0,0,0));setContentView(root);showStudioTab(0);ViewCompat.requestApplyInsets(root);
     }
     private View studioPage(){
@@ -240,9 +258,21 @@ public final class MainActivity extends ComponentActivity implements StudioServi
         EditText input=new EditText(this);
                 input.setSingleLine(true);input.setText(name);input.selectAll();
                 input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
-                android.app.AlertDialog edit=takeDialog("Rename take").setView(input)
+                LinearLayout form=column();form.setPadding(dp(16),0,dp(16),0);
+                form.addView(label("Rename take",13,muted));form.addView(input);
+                Button voice=button("Save to Voice Stash…",raised);
+                form.addView(voice,box(-1,dp(44),dp(8),0,0,0));
+                android.app.AlertDialog edit=takeDialog("Take options").setView(form)
                     .setNeutralButton(service.book.length()>0?"Lyrics":null,(d,w)->chooseWriting(id,revision)).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
+                voice.setOnClickListener(v->{
+                    if(service==null||!revision.equals(service.takeRevision)){edit.dismiss();return;}
+                    for(int k=0;k<service.takes.length();k++){
+                        org.json.JSONObject take=service.takes.optJSONObject(k);
+                        if(take.optString("id").equals(id)){edit.dismiss();stashPanel.fromTake(take);return;}
+                    }
+                });
                 edit.setOnShowListener(d->{
+                    input.setHint("Take name");input.setContentDescription("Rename take");
                     input.requestFocus();
                     edit.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
                         String value=input.getText().toString().trim();
@@ -251,7 +281,7 @@ public final class MainActivity extends ComponentActivity implements StudioServi
                         edit.dismiss();
                     });
                 });
-                edit.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+                edit.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
                 edit.show();
     }
     private String rowsKey="";
@@ -290,6 +320,7 @@ public final class MainActivity extends ComponentActivity implements StudioServi
                     connect.setOnClickListener(v->scanSession());
                 }
                 takeRows.addView(connect,box(-1,dp(48),dp(8),0,0,0));
+                if(!snapshot.ready)takeRows.addView(importButton(),box(-1,dp(48),dp(8),0,0,0));
             }else takeRows.addView(label(service.studioConnected?"No takes yet":"Waiting for Windows Studio…",14,muted));
             return;
         }
@@ -369,6 +400,7 @@ public final class MainActivity extends ComponentActivity implements StudioServi
         LinearLayout card=surface();card.addView(eyebrow("YOUR SESSION",mint));studioHint=label("Start with an instrumental on your desktop. Your phone keeps the beat and your recordings close.",15,text);studioHint.setLineSpacing(0,1.2f);card.addView(studioHint,box(-1,-2,dp(12),0,0,0));chooseBeat=button("Switch instrumental",mint);chooseBeat.setTextColor(Color.BLACK);
         chooseBeat.setOnClickListener(v->browseStudio(true));
         card.addView(chooseBeat,box(-1,dp(48),dp(16),0,0,0));
+        card.addView(importButton(),box(-1,dp(48),dp(8),0,0,0));
         chooseTake=button("Browse takes",raised);
         chooseTake.setOnClickListener(v->browseStudio(false));
         card.addView(chooseTake,box(-1,dp(48),dp(8),0,0,0));
@@ -378,6 +410,9 @@ public final class MainActivity extends ComponentActivity implements StudioServi
         storageStatus=label("",13,muted);card.addView(storageStatus,box(-1,-2,dp(12),0,0,0));
         Button sync=button("Sync now",raised);sync.setOnClickListener(v->{if(service!=null)service.syncNow();});
         card.addView(sync,box(-1,dp(48),dp(8),0,0,0));
+        Button originals=button("Full loop recordings",raised);
+        originals.setOnClickListener(v->fullRecordings());
+        card.addView(originals,box(-1,dp(48),dp(8),0,0,0));
         Button storage=button("Keep offline",raised);storage.setOnClickListener(v->manageLibrary());
         card.addView(storage,box(-1,dp(48),dp(8),0,0,0));
         conflicts=button("Review changes",raised);conflicts.setOnClickListener(v->resolveConflict());
@@ -536,7 +571,67 @@ return scrolling(body);
         }
         return dock;
     }
-    private void renderRecordButton(){if(record==null)return;boolean recording=lastSnapshot!=null&&lastSnapshot.recording;recordDock.setVisibility(recording||studioTab<2?View.VISIBLE:View.GONE);record.setText(recording?"■  STOP & SAVE":"●  TAP TO RECORD");record.setBackground(round(recording?Color.rgb(139,31,39):red,16));record.setContentDescription(recording?"Stop recording and save take":"Start recording");}
+    private void loopOptions(){
+        if(service==null||lastSnapshot==null||lastSnapshot.recording)return;
+        boolean bars=lastSnapshot.bpm>0;
+        String[] choices=bars?new String[]{"Whole instrumental","4 bars from here","8 bars from here","16 bars from here","Turn loop off"}:
+            new String[]{"Whole instrumental","Turn loop off"};
+        takeDialog("Loop beat · record a take per pass").setItems(choices,(d,i)->{
+            if(service!=null)service.setBeatLoop(i==0?0:i==choices.length-1?-1:1<<(i+1));
+        }).show();
+    }
+    private void renderRecordButton(){
+        if(record==null)return;
+        boolean recording=lastSnapshot!=null&&lastSnapshot.recording;
+        boolean ready=lastSnapshot!=null&&lastSnapshot.ready;
+        boolean repeat=service!=null&&service.isLooping();
+        recordDock.setVisibility(recording||studioTab<2?View.VISIBLE:View.GONE);
+        loopButton.setVisibility(recording?View.GONE:View.VISIBLE);
+        loopMenu.setVisibility(recording?View.GONE:View.VISIBLE);
+        loopMenu.setEnabled(ready);loopButton.setEnabled(ready);
+        loopButton.setText(repeat?"↻  "+service.loopName():"↻  Loop beat");
+        loopButton.setContentDescription(repeat?"Turn loop off":"Loop instrumental only");
+        loopButton.setBackground(round(repeat?mint:raised,12));loopButton.setTextColor(repeat?Color.BLACK:text);
+        record.setText(recording?"■  STOP & SAVE   "+service.recordingLabel():service!=null&&service.saving?"Saving…":repeat?"●  LOOP TAKES":"●  TAP TO RECORD");
+        record.setTextSize(recording?14:13);
+        record.setBackground(round(recording?Color.rgb(139,31,39):red,16));
+        record.setContentDescription(recording?"Stop recording and save takes":repeat?"Record each loop as a separate take":"Start recording");
+    }
+    private String exportId="";
+    private final ActivityResultLauncher<String> saveWav=registerForActivityResult(
+        new ActivityResultContracts.CreateDocument("audio/wav"),uri->{
+            if(uri==null||exportId.isEmpty())return;
+            File original=new RecordingJournal(getFilesDir()).wav(exportId);
+            new Thread(()->{
+                try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                    java.nio.file.Files.copy(original.toPath(),out);
+                    runOnUiThread(()->toast("Full recording saved"));
+                }catch(Exception e){runOnUiThread(()->toast("Couldn’t export. Original kept on phone."));}
+            },"SaveRecording").start();
+        });
+    private void toast(String message){android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();}
+    private void fullRecordings(){
+        if(service==null)return;
+        RecordingJournal journal=service.recordings;
+        List<String> names=new ArrayList<>(),ids=new ArrayList<>();
+        for(File file:journal.entries(false))try{
+            org.json.JSONObject info=PocketLibrary.read(file);
+            String when=java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT)
+                .format(new java.util.Date(info.optLong("created")));
+            names.add(info.optString("songName")+" · "+clock((int)(1000*info.optDouble("duration")))+"\n"+when+" · "+info.optInt("takes")+" takes");
+            ids.add(info.getString("id"));
+        }catch(Exception ignored){}
+        if(names.isEmpty()){toast("Loop a beat and record to keep the full vocal here.");return;}
+        takeDialog("Full loop recordings").setItems(names.toArray(new String[0]),(d,i)->{
+            String id=ids.get(i);
+            takeDialog(names.get(i)).setMessage("The complete mic recording, including the words between passes.")
+                .setPositiveButton("Save WAV",(x,y)->{exportId=id;saveWav.launch("First Draft "+id.substring(0,8)+".wav");})
+                .setNegativeButton("Close",null)
+                .setNeutralButton("Remove",(x,y)->takeDialog("Remove full recording?").setMessage("Your separate takes stay in Studio.")
+                    .setPositiveButton("Remove",(v,k)->{try{journal.remove(id);}catch(Exception e){toast(e.getMessage());}})
+                    .setNegativeButton("Cancel",null).show()).show();
+        }).show();
+    }
     @Override public void changed(StudioService.Snapshot snapshot){runOnUiThread(()->renderSnapshot(snapshot));}
     private void renderSnapshot(StudioService.Snapshot s){
         if(service!=null&&studioTab==2){
@@ -552,25 +647,25 @@ return scrolling(body);
         boolean library=service!=null&&service.library!=null;
         if(library&&studioTab==4&&!s.playing&&!s.recording)storageStatus.setText(service.library.summary());
         conflicts.setVisibility(library&&!service.library.conflict().isEmpty()?View.VISIBLE:View.GONE);
-        state.setText(library&&!s.recording&&(normal||s.status.equals("Connected")||!s.desktopOnline)&&!sync.isEmpty()?sync:online&&normal?"Connected":s.status);
+        state.setText(library&&!s.recording&&(normal||s.status.equals("Connected")||s.status.startsWith("Desktop reconnecting"))&&!sync.isEmpty()?sync:online&&normal?"Connected":s.status);
         title.setText(s.title);connection.setTextColor(!s.ready?muted:online?mint:amber);
         renderTakes(s);pairPanel.setVisibility(pairExpanded||!s.ready?View.VISIBLE:View.GONE);
         performer.setEnabled(!s.recording);if(!editingName&&!performer.getText().toString().equals(s.performer))performer.setText(s.performer);renderLyrics(s);
         progress.setIndeterminate(s.progress<0&&s.status.contains("…"));progress.setVisibility(s.progress>=0&&s.progress<100||s.progress<0&&s.status.contains("…")?View.VISIBLE:View.GONE);if(s.progress>=0)progress.setProgress(s.progress);pending.setVisibility(s.pending==0?View.GONE:View.VISIBLE);pending.setText(s.pending+" take"+(s.pending==1?"":"s")+" pending · view queue ›");
-        play.setText(s.playing?"❚❚":"▶");play.setContentDescription(s.playing?"Pause song":"Play song");renderRecordButton();time.setText(clock(s.positionMs)+" / "+clock(s.durationMs));bpmView.setText(s.bpm>0?" · "+String.format(Locale.ROOT,"%.1f",s.bpm)+" BPM":"");timeline.setData(s.durationMs/1000.0,s.positionMs/1000.0,s.takeStarts,s.takeDurations);takeIndicator.setText(s.recording?"Recording · instrumental only":service!=null&&service.allMuted?"Beat only · takes muted":s.takeMode==3?(service!=null&&service.loopMuted()?"Loop · beat only":"Take loop"):s.takeMode==2?(s.mixerLabels.length>1?"Beat + vocals":"Beat only"):s.takeMode==1?"Latest take review":"Beat only");takeIndicator.setTextColor(s.recording?red:s.takeMode>0?mint:muted);
+        play.setText(s.playing?"❚❚":"▶");play.setContentDescription(s.playing?"Pause song":"Play song");renderRecordButton();time.setText(clock(s.positionMs)+" / "+clock(s.durationMs));bpmView.setText(s.bpm>0?" · "+String.format(Locale.ROOT,"%.1f",s.bpm)+" BPM":"");timeline.setData(s.durationMs/1000.0,s.positionMs/1000.0,s.takeStarts,s.takeDurations);takeIndicator.setText(s.recording&&service!=null?service.recordingLabel():service!=null&&service.beatLoop()?"Loop · beat only":service!=null&&service.allMuted?"Beat only · takes muted":s.takeMode==3?(service!=null&&service.loopMuted()?"Loop · beat only":"Take loop"):s.takeMode==2?(s.mixerLabels.length>1?"Beat + vocals":"Beat only"):s.takeMode==1?"Latest take review":"Beat only");takeIndicator.setTextColor(s.recording?red:s.takeMode>0?mint:muted);
         disconnect.setEnabled(!s.recording);
         retryVocals.setVisibility(service!=null&&service.hasMissingVocals()?View.VISIBLE:View.GONE);
         retryVocals.setEnabled(!s.recording&&s.desktopOnline);
-        pairStudio.setVisibility(s.ready?View.GONE:View.VISIBLE);
+        pairStudio.setVisibility(s.ready&&service!=null&&service.library!=null&&!service.library.standalone?View.GONE:View.VISIBLE);
         for(Button option:new Button[]{chooseBeat,chooseTake}){
             option.setVisibility(s.ready&&(s.desktopOnline||service.available())?View.VISIBLE:View.GONE);
             option.setEnabled(!s.recording);
         }
-        studioHint.setText(!s.ready?"Open an instrumental in Windows Studio, then pair this phone.":s.recording?"You’re recording. Keep going — your take is saving locally.":s.desktopOnline?"Play the Windows mix or preview a take. Hold a take to drag. Release without moving to rename or link lyrics.":"Your saved songs work offline. Changes sync when Windows reconnects.");
+        studioHint.setText(!s.ready?"Import a beat here or scan the QR in Studio.":s.recording?"You’re recording. Keep going — your take is saving locally.":service!=null&&service.library!=null&&service.library.standalone?"Pair to send your imported beats and recordings to your PC.":s.desktopOnline?"Play the Windows mix or preview a take. Hold a take to drag. Release without moving to rename or link lyrics.":"Your saved songs work offline. Changes sync when Windows reconnects.");
         versions.setVisibility(s.latestAvailable?View.VISIBLE:View.GONE);reviewCard.setVisibility(s.latestAvailable?View.VISIBLE:View.GONE);reviewLatest.setEnabled(!s.recording);echoStatus.setText(s.aecStatus);
         String[] captureValues={"headphones","speaker_clean","raw"};for(int i=0;i<3;i++){boolean selected=s.recordingMode.equals(captureValues[i]);recordModeButtons[i].setSelected(selected);recordModeButtons[i].setBackground(round(selected?Color.rgb(28,58,43):raised,12));recordModeButtons[i].setTextColor(selected?mint:text);recordModeButtons[i].setEnabled(!s.recording);}
         originalVersion.setEnabled(s.latestAvailable&&!s.recording);processedVersion.setEnabled(s.latestCleanAvailable&&!s.recording);originalVersion.setSelected(!s.latestUseClean);processedVersion.setSelected(s.latestUseClean);originalVersion.setTextColor(!s.latestUseClean?mint:text);processedVersion.setTextColor(s.latestUseClean?mint:text);processedVersion.setText(s.latestEffectAvailable?"Voice effect":"Reduced beat spill");cleanScore.setText(s.latestEffectAvailable?"Your chosen voice effect is ready. Switch back to the original whenever you like.":s.latestCleanAvailable?"Beat-spill reduction: "+String.format(Locale.ROOT,"%.1f dB",s.cleanReductionDb)+". This is a separate copy of your latest take.":"No processed copy yet. Speaker cleanup arrives after desktop sync.");
-        record.setEnabled(s.ready);record.setAlpha(s.ready?1:.4f);play.setAlpha(s.ready?1:.4f);play.setEnabled(s.ready&&!s.recording);timeline.setEnabled(s.ready&&!s.recording);update.setVisibility(View.VISIBLE);update.setText(pendingUpdate!=null?"Install downloaded update":s.updateAvailable&&s.desktopOnline?"Update to "+s.updateVersion:"Check for updates");update.setEnabled(!s.recording&&!s.status.startsWith("Downloading First Draft Pocket")&&!s.status.startsWith("Checking for updates"));for(int i=0;i<3;i++){modeButtons[i].setSelected(i==s.takeMode);modeButtons[i].setBackground(round(i==s.takeMode?mint:panel,12));modeButtons[i].setTextColor(i==s.takeMode?Color.BLACK:muted);modeButtons[i].setEnabled(s.ready&&!s.recording&&(i!=1||s.latestAvailable));}
+        record.setEnabled(s.ready&&service!=null&&!service.saving);record.setAlpha(s.ready?1:.4f);play.setAlpha(s.ready?1:.4f);play.setEnabled(s.ready&&!s.recording);timeline.setEnabled(s.ready&&!s.recording);update.setVisibility(View.VISIBLE);update.setText(pendingUpdate!=null?"Install downloaded update":s.updateAvailable&&s.desktopOnline?"Update to "+s.updateVersion:"Check for updates");update.setEnabled(!s.recording&&!s.status.startsWith("Downloading First Draft Pocket")&&!s.status.startsWith("Checking for updates"));for(int i=0;i<3;i++){modeButtons[i].setSelected(i==s.takeMode);modeButtons[i].setBackground(round(i==s.takeMode?mint:panel,12));modeButtons[i].setTextColor(i==s.takeMode?Color.BLACK:muted);modeButtons[i].setEnabled(s.ready&&!s.recording&&(i!=1||s.latestAvailable));}
         mixerHint.setText(s.recording?"Saved vocals are muted while recording.":s.takeMode==3?"Looping one take. Choose In song to return to the Windows mix.":s.takeMode==0?"Playing the instrumental only.":s.takeMode==1?"Listen to the latest phrase once, with its beat.":"Playing the takes selected in your desktop session.");String mk=String.join("|",s.mixerLabels);if(!mk.equals(mixerKey)){mixerKey=mk;rebuildMixer(s.mixerLabels);}for(int i=0;i<muteButtons.size()&&i<s.mixerMuted.length;i++){muteButtons.get(i).setSelected(s.mixerMuted[i]);soloButtons.get(i).setSelected(s.mixerSolo[i]);muteButtons.get(i).setBackground(round(s.mixerMuted[i]?red:raised,8));soloButtons.get(i).setBackground(round(s.mixerSolo[i]?amber:raised,8));soloButtons.get(i).setTextColor(s.mixerSolo[i]?Color.BLACK:text);muteButtons.get(i).setEnabled(!s.recording);soloButtons.get(i).setEnabled(!s.recording);}
         if(!s.coverPath.equals(lastCover)){lastCover=s.coverPath;if(s.coverPath.isEmpty()){cover.setImageResource(R.drawable.ic_brand);cover.setPadding(dp(8),dp(8),dp(8),dp(8));}else{cover.setPadding(0,0,0,0);cover.setImageBitmap(BitmapFactory.decodeFile(s.coverPath));}}
     }

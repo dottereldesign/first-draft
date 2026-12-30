@@ -258,7 +258,7 @@ public sealed class RemoteStudioServer : IDisposable
             }
             if(nativeApi is not null&&method=="POST"&&relative=="api/takes/begin")
             {
-                var json=await RequestJson(stream,header,used,split,head,32*1024);
+                var json=await RequestJson(stream,header,used,split,head,1024*1024);
                 if(nativeSession?.Kind=="record"&&(!json.TryGetProperty("targetId",out var song)||song.GetString()!=nativeSession.TargetId&&!json.TryGetProperty("beatHash",out _)))
                 {
                     await Error(stream,409,"Reopen the original song in Studio to sync this take.");
@@ -297,6 +297,11 @@ public sealed class RemoteStudioServer : IDisposable
             }
             if(nativeApi is not null&&method=="POST"&&relative.StartsWith("api/takes/",StringComparison.Ordinal)&&relative.EndsWith("/finish",StringComparison.Ordinal))
             {
+                // Some clients send the empty JSON body separately from the headers.
+                // Closing a socket with unread data can reset an otherwise valid receipt.
+                int length=ContentLength(head);
+                if(length is <0 or >16384){await Error(stream,400,"Invalid finish request");return;}
+                await RequestBody(stream,header,used,split,length);
                 string id=relative["api/takes/".Length..^"/finish".Length];if(!Regex.IsMatch(id,"^[A-Za-z0-9_-]{8,80}$")){await Error(stream,400,"Invalid take ID");return;}
                 using var document=JsonDocument.Parse(JsonSerializer.SerializeToUtf8Bytes(new{uploadId=id}));var result=await nativeApi("remoteTakeFinish",document.RootElement.Clone()).WaitAsync(cancel.Token);await JsonResponse(stream,result??new{ok=true});return;
             }

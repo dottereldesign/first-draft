@@ -34,9 +34,9 @@ final class StudioOutput {
     private final Consumer<String> completion;
     private volatile Clip[] tracks=new Clip[0];
     private volatile int generation;
-    private volatile boolean playing;
+    private volatile boolean playing,repeat;
     private volatile long position,loopFrom,loopTo;
-    volatile long songOrigin;
+    volatile long songOrigin,presented;
     volatile int deviceId;
     StudioOutput(LocalAudio beat,Consumer<String> completion){
         this.beat=beat;this.completion=completion;
@@ -47,6 +47,13 @@ final class StudioOutput {
     boolean isPlaying(){return playing;}
     int getDuration(){return beat.getDuration();}
     int getCurrentPosition(){return (int)(position/48);}
+    long playhead(){return position;}
+    long repeatFrom(){return loopTo>0?loopFrom:0;}
+    long repeatTo(){return loopTo>0?loopTo:repeat?length:0;}
+    boolean repeating(){return repeat;}
+    // Change whole-song repeat without reopening the device or flushing the
+    // Bluetooth buffer. A selected section takes precedence while previewing.
+    void repeat(boolean enabled){repeat=enabled;}
     void release(){pause();}
     void pause(){generation++;playing=false;}
     void seekTo(int ms){
@@ -55,7 +62,12 @@ final class StudioOutput {
         if(resume)start();
     }
     void loop(int from,int to){
-        pause();loopFrom=from*48L;loopTo=Math.min(length,to*48L);position=loopFrom;
+        loopFrames(from*48L,to*48L);
+    }
+    void loopFrames(long from,long to){
+        long last=Math.min(length,to);
+        if(from<0||last<=from)throw new IllegalArgumentException("Empty loop");
+        pause();loopFrom=from;loopTo=last;position=loopFrom;
     }
     void clearLoop(){
         if(loopTo==0)return;
@@ -64,7 +76,7 @@ final class StudioOutput {
     }
     void start(){
         if(playing)return;
-        playing=true;songOrigin=0;
+        playing=true;songOrigin=0;presented=position;
         int token=++generation;
         long first=position,from=loopFrom,to=loopTo;
         new Thread(()->render(token,first,from,to),"StudioAAudio").start();
@@ -80,13 +92,14 @@ final class StudioOutput {
                 ByteBuffer buffer=ByteBuffer.allocateDirect(480*8).order(ByteOrder.nativeOrder());
                 FloatBuffer floats=buffer.asFloatBuffer();
                 float[] mix=new float[960];
-                long frame=first,written=0,clock=0;
+                long frame=first,written=0,clock=0,wrapped=0;
                 int stalls=0;
                 while(token==generation){
                     Arrays.fill(mix,0);
                     Clip[] current=tracks;
                     for(int offset=0;offset<480;){
                         if(to>from&&frame>=to)frame=from;
+                        else if(to==0&&frame>=length&&repeat){frame=0;wrapped+=length;}
                         int n=(int)Math.min(480-offset,(to>from?to:length)-frame);
                         if(n<=0)break;
                         beat.mix(mix,offset,n,frame);
@@ -110,9 +123,11 @@ final class StudioOutput {
                     }
                     deviceId=device(stream);
                     long heard=first+(clock==0?written:Math.max(0,Math.round((System.nanoTime()-clock)*0.000048)));
+                    presented=heard;
                     if(to>from&&heard>=to)heard=from+(heard-from)%(to-from);
+                    else if(to==0&&heard>=length)heard-=Math.min(wrapped,heard/length*length);
                     position=Math.min(length,heard);
-                    if(to==0&&heard>=length)break;
+                    if(to==0&&!repeat&&heard>=length)break;
                 }
                 finish(token,"");
             }catch(Exception e){finish(token,e.getMessage());}

@@ -302,9 +302,9 @@ public static class FeatureTests
         var legacy=Path.Combine(root,"legacy-library");Directory.CreateDirectory(legacy);
         File.WriteAllText(Path.Combine(legacy,"library.json"),"{\"version\":1,\"projects\":[],\"writings\":[{\"id\":\"old\",\"title\":\"Keep\",\"text\":\"My words\"}],\"settings\":{}}");
         var upgraded=new LibraryStore(legacy);check(upgraded.Data.Version==13&&upgraded.Data.Writings[0].Text=="My words"&&upgraded.Data.Writings[0].Lines.Count==1,"Version 1 libraries upgrade without losing existing writing");
-        upgraded.Save();upgraded.Save();string db=upgraded.PathFor("library.json");File.WriteAllText(db,File.ReadAllText(db).Replace("\"version\":13","\"version\":15"));
+        upgraded.Save();upgraded.Save();string db=upgraded.PathFor("library.json");File.WriteAllText(db,File.ReadAllText(db).Replace("\"version\":13","\"version\":16"));
         bool rejected=false;try{_=new LibraryStore(legacy);}catch(NotSupportedException){rejected=true;}
-        check(rejected&&File.ReadAllText(db).Contains("\"version\":15"),"A future library version cannot silently fall back to an older save");
+        check(rejected&&File.ReadAllText(db).Contains("\"version\":16"),"A future library version cannot silently fall back to an older save");
         var existing=Path.Combine(root,"existing-inspo");Directory.CreateDirectory(existing);
         File.WriteAllText(Path.Combine(existing,"library.json"),Json.Encode(new LibraryData{Inspirations=[new(){Artist="Private artist",Title="Private song",Lyrics="My saved reference"}]}));
         var retained=new LibraryStore(existing);retained.Save();retained=new LibraryStore(existing);

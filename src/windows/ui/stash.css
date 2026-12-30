@@ -72,3 +72,15 @@
  .stashNew{animation:stashHighlight .9s ease-out}
  @keyframes stashHighlight{from{background:color-mix(in srgb,var(--play-ink) 18%,transparent)}to{background:transparent}}
 }
+
+#voiceDialog{width:min(470px,92vw);max-height:90vh;overflow:auto}
+#voiceDialog label{display:block;margin:14px 0;font-size:13px;font-weight:550}
+#voiceDialog label input,#voiceDialog label textarea,#voiceDialog label select{display:block;width:100%;margin-top:7px}
+#voiceDialog textarea{resize:vertical;font:inherit;line-height:1.5;padding:10px;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px}
+#voiceDialog output{float:right;font-variant-numeric:tabular-nums;color:var(--play-ink)}
+#voiceDialog input[type=range]{accent-color:var(--logo-green)}
+#voiceDialog .dialogActions{justify-content:space-between}
+.stashVoiceRow{display:flex;align-items:center;margin:6px 0 0 28px;gap:3px}
+#stashDrawer .listenVoice{display:block;max-width:calc(100% - 30px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--play-ink);background:var(--selected);font-size:11px;font-weight:600;text-align:left;line-height:1.4;padding:4px 8px}
+#stashDrawer .removeVoice{font-size:15px;width:26px;color:var(--muted)}
+#stashDrawer .removeVoice:hover{color:#ed7682}

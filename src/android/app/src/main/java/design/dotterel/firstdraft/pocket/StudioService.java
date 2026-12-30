@@ -50,11 +50,88 @@ public final class StudioService extends Service {
     private final ExecutorService controls = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private Listener listener;
-    private StudioOutput player;
+    private StudioOutput player,voicePlayer;
+    private Runnable voiceDone;
+    private int voiceRequest;
+    void stopVoice(){
+        voiceRequest++;
+        if(voicePlayer!=null){voicePlayer.release();voicePlayer=null;}
+        if(voiceDone!=null){Runnable done=voiceDone;voiceDone=null;done.run();}
+    }
+    private void playVoice(java.util.concurrent.Callable<LocalAudio> load,Runnable done){
+        stopVoice();
+        if(localRecording){done.run();return;}
+        voiceDone=done;
+        int version=voiceRequest;
+        recordingIO.execute(()->{
+            try{
+                LocalAudio audio=load.call();
+                main.post(()->{
+                    if(destroyed||localRecording||version!=voiceRequest)return;
+                    voicePlayer=new StudioOutput(audio,error->{
+                        if(version!=voiceRequest)return;
+                        stopVoice();if(!error.isEmpty())update(error,-1);
+                    });
+                    voicePlayer.start();
+                });
+            }catch(Exception error){
+                main.post(()->{if(version==voiceRequest){stopVoice();update("Voice unavailable · sync with Studio and try again.",-1);}});
+            }
+        });
+    }
+    void hearVoice(String id,Runnable done){
+        PocketLibrary db=library;
+        playVoice(()->LocalAudio.read(db.voices.file(id)),done);
+    }
+    LocalAudio voiceSource(JSONObject row){
+        TrackPlayer source=libraryTakes.get(PocketLibrary.key(row));
+        return source==null?null:source.player;
+    }
+    double voiceStart(JSONObject row){
+        TrackPlayer source=libraryTakes.get(PocketLibrary.key(row));
+        return source==null?0:source.asset.sourceOffset+Math.max(0,-source.asset.start);
+    }
+    void previewVoice(LocalAudio audio,double start,double length,Runnable done){
+        playVoice(()->VoiceClips.slice(audio,start,length),done);
+    }
+    void saveVoice(JSONObject op,LocalAudio source,JSONObject row,double start,double length,java.util.function.Consumer<String> result){
+        PocketLibrary db=library;
+        recordingIO.execute(()->{
+            try{
+                db.voices.prepare(op,source,row,start,length);
+                db.stash.enqueue(op);
+                main.post(()->{if(!destroyed){stashEdited(false);result.accept("");}});
+            }catch(Exception error){main.post(()->{if(!destroyed)result.accept(message(error));});}
+        });
+    }
     private LocalAudio latestPlayer;
     private RouteTiming activeRoute;
     private boolean calibrating;
     private volatile boolean localRecording;
+    private final ExecutorService recordingIO=Executors.newSingleThreadExecutor();
+    RecordingJournal recordings;
+    volatile boolean saving;
+    private long activeFrom,activeTo;
+    private LoopClock loopClock;
+    private String loopLabel="",recordingWarning="";
+    private void recoverRecordings(){
+        File[] previous=recordings.oversized();
+        if(previous.length==0&&recordings.entries(true).length==0)return;
+        saving=true;
+        recordingIO.execute(()->{
+            boolean failed=false;
+            for(File original:previous)try{recordings.adopt(original);}catch(Exception e){failed=true;}
+            for(File meta:recordings.entries(true))try{recordings.publish(meta);}catch(Exception e){failed=true;}
+            boolean retry=failed;
+            main.post(()->{
+                saving=false;if(destroyed)return;
+                pendingCount=pendingFiles().length;
+                if(available())loadLocal(currentSong(),false);
+                status=retry?"Free storage and reopen Pocket to finish saving. Original kept.":"Recovered your recording";
+                retryPending();emit();
+            });
+        });
+    }
     private double reviewEnd;
     private String timingResult="";
     private int timingRevision;
@@ -97,9 +174,15 @@ public final class StudioService extends Service {
         PocketLog.initialize(this);
         createChannel(); foregroundMode(false);
         PowerManager manager=(PowerManager)getSystemService(POWER_SERVICE);wakeLock=manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"FirstDraft:Pocket");
-        capture=new AudioCapture(message->{PocketLog.write("microphone-error",message);update("Microphone stopped: "+message,-1);});
+        wakeLock.setReferenceCounted(false);
+        recordings=new RecordingJournal(getFilesDir());recoverRecordings();
+        capture=new AudioCapture(message->main.post(()->{
+            if(destroyed||!capture.isCapturing())return;
+            recordingWarning=message;
+            toggleRecord();
+        }));
         performer=getSharedPreferences("pocket",MODE_PRIVATE).getString("performer","Guest");recordingMode=getSharedPreferences("pocket",MODE_PRIVATE).getString("recordingMode","speaker_clean");clientId=getSharedPreferences("pocket",MODE_PRIVATE).getString("clientId","");if(clientId.isBlank()){clientId=UUID.randomUUID().toString();getSharedPreferences("pocket",MODE_PRIVATE).edit().putString("clientId",clientId).apply();}
-        pendingCount=pendingFiles().length;main.post(tick);String previous=getSharedPreferences("pocket",MODE_PRIVATE).getString("lastSession","");if(!previous.isBlank())main.postDelayed(()->{if(pairGeneration==0){PocketLog.write("auto-reconnect","trying previous session");restore(previous);}},900);
+        pendingCount=pendingFiles().length;main.post(tick);String previous=getSharedPreferences("pocket",MODE_PRIVATE).getString("lastSession","");if(previous.isBlank()){PocketLibrary local=new PocketLibrary(this,"");if(local.ready(local.last())){library=local;loadLocal(local.last(),true);}}else main.postDelayed(()->{if(pairGeneration==0){PocketLog.write("auto-reconnect","trying previous session");restore(previous);}},900);
     }
     @Override public IBinder onBind(Intent intent) { return binder; }
     @Override public int onStartCommand(Intent intent,int flags,int startId) { return START_STICKY; }
@@ -130,7 +213,49 @@ public final class StudioService extends Service {
         desktopOnline=false;
         pair(sessionUrl);
     }
+    boolean importing;
+    void importBeat(android.net.Uri uri){
+        if(localRecording||saving||importing||uri==null)return;
+        String previous=getSharedPreferences("pocket",MODE_PRIVATE).getString("lastSession","");
+        if(library==null)library=new PocketLibrary(this,previous);
+        PocketLibrary db=library;
+        importing=true;pairGeneration++;captureGeneration++;
+        sessionUrl=previous;
+        status="Importing audio…";progress=-1;emit();
+        recordingIO.execute(()->{
+            File temp=null;
+            try{
+                String name="Phone instrumental";
+                String field=android.provider.OpenableColumns.DISPLAY_NAME;
+                try(android.database.Cursor cursor=getContentResolver().query(uri,new String[]{field},null,null,null)){
+                    if(cursor!=null&&cursor.moveToFirst()&&!cursor.isNull(0))name=cursor.getString(0);
+                }
+                name=name.replaceFirst("\\.[^.]+$","").replaceAll("[\\p{Cntrl}]"," ").trim();
+                if(name.isEmpty())name="Phone instrumental";
+                if(name.length()>120)name=name.substring(0,120);
+                temp=File.createTempFile("beat-",".audio",getCacheDir());
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(temp)){
+                    if(in==null)throw new java.io.IOException("Could not open this file.");
+                    long total=0;byte[] buffer=new byte[128*1024];
+                    for(int n;(n=in.read(buffer))>=0;){
+                        total+=n;
+                        if(total>512_000_044L||temp.getUsableSpace()<32_000_000L)throw new java.io.IOException("Choose a smaller file or free some space.");
+                        out.write(buffer,0,n);
+                    }
+                }
+                String id=db.importBeat(temp,name);
+                main.post(()->{
+                    importing=false;
+                    if(destroyed||library!=db)return;
+                    localChoice=true;nextCatalog=0;loadLocal(id,true);
+                });
+            }catch(Exception error){
+                main.post(()->{importing=false;if(!destroyed)update("Could not import audio · "+message(error),-1);});
+            }finally{if(temp!=null)temp.delete();}
+        });
+    }
     void pair(String rawUrl) {
+        if(importing||saving){update("Wait for the save to finish.",-1);return;}
         if(capture!=null&&capture.isCapturing()){update("Save your recording before changing session.",-1);return;}
         int generation=++pairGeneration;String endpoint=endpoint(rawUrl);PocketLog.write("pair-start","attempt="+generation+" endpoint="+endpoint);
         updateManifest=null;
@@ -186,9 +311,12 @@ public final class StudioService extends Service {
     private void prepare(SessionClient.Manifest next,File beat,LocalAudio decoded,boolean cached) {
         try {
             if(manifest==null||!manifest.targetId.equals(next.targetId)){mutedTakes.clear();allMuted=false;muteRevision++;}
-            releasePlayers();beatMuted=beatSolo=latestMuted=latestSolo=false;latestEffectAvailable=false;latestOriginalFile=latestCleanFile=null;latestTakeId="";latestUseClean=false;cleanQuality=0;cleanReductionDb=echoDelayMs=0;lastDesktopTransportRevision=0;desktopInstance="";
+            releasePlayers();loopLabel="";beatMuted=beatSolo=latestMuted=latestSolo=false;latestEffectAvailable=false;latestOriginalFile=latestCleanFile=null;latestTakeId="";latestUseClean=false;cleanQuality=0;cleanReductionDb=echoDelayMs=0;lastDesktopTransportRevision=0;desktopInstance="";
             player=new StudioOutput(decoded,error->{
-                if(!error.isEmpty())status=error;
+                if(!error.isEmpty()){
+                    status=error;
+                    if(capture.isCapturing()){recordingWarning=error;toggleRecord();return;}
+                }
                 if(!capture.isCapturing())mirrorTransport(false);
                 emit();
             });
@@ -197,11 +325,45 @@ public final class StudioService extends Service {
             takes=new org.json.JSONArray();takeRevision="";studioConnected=false;manifest=next;beatGain=1f;coverPath=missingVocals="";if(!cached)loadCover(next,beat.getParentFile());studioBpm=next.bpm;book=new org.json.JSONArray();selectedWriting="";bookRevision=next.targetId;activePage="";mixRevision=next.deferredMix?"loading":next.mixId;nextStudioCheck=0;if(!cached&&!next.deferredMix)updateManifest=next;sessionUrl=next.baseUrl;title=next.title;lyrics=next.lyrics;takeMode=next.kind.equals("record")?2:0;progress=100;desktopOnline=true;controlFailures=0;lastDesktopContact=System.currentTimeMillis();status="Ready · instrumental cached locally";PocketLog.write("pair-ready","target="+shortId(next.targetId)+" route="+route(next)+" duration="+next.duration+" capture="+recordingMode+" aec="+capture.aecEnabled()+" source="+capture.audioSource());
             if(cached){if(!wakeLock.isHeld())wakeLock.acquire(2*60*60*1000L);return;}
             openingId="";loadRevision++;libraryTakes.clear();pageFingerprint="";
-            library=next.kind.equals("record")?new PocketLibrary(this,next.baseUrl):null;
+            library=next.kind.equals("record")?PocketLibrary.forConnection(this,next.baseUrl):null;
             if(library!=null){library.select(next.targetId);previousDesktop=next.targetId;localChoice=false;nextCatalog=0;syncLabel="Saving offline…";}
             rememberRoutes(next);
             if(!wakeLock.isHeld())wakeLock.acquire(2*60*60*1000L);mirrorOutput();mirrorTransport(false);emit();syncStudio();retryPending();
         } catch(Exception error) { update("Could not prepare audio: "+message(error),-1); }
+    }
+    String loopName(){return preview!=null?"Take":loopLabel;}
+    boolean beatLoop(){return !loopLabel.isEmpty()&&preview==null;}
+    boolean isLooping(){return player!=null&&player.repeatTo()>0;}
+    String recordingLabel(){
+        long frames=capture.frames();
+        String clock=String.format(java.util.Locale.ROOT,"%d:%02d",frames/48000/60,frames/48000%60);
+        if(activeTo<=activeFrom)return clock;
+        long elapsed=frames+Math.round((activePressedAt-activePreRoll)*48000)-activeFrom;
+        return clock+" · Pass "+(1+Math.max(0,elapsed)/(activeTo-activeFrom));
+    }
+    void setBeatLoop(int bars){
+        if(player==null||localRecording)return;
+        if(bars>0&&studioBpm<=0){update("Choose a beat with a tempo to loop bars.",-1);return;}
+        if(bars>=0&&player.length<PassPlan.RATE){update("Choose a longer instrumental to loop.",-1);return;}
+        boolean resume=player.isPlaying();
+        if(bars>0)player.pause();
+        endPreview();
+        player.clearLoop();
+        player.repeat(bars==0);
+        if(bars>0){
+            long length=Math.round(48000.0*240*bars/studioBpm);
+            long start=Math.min(player.playhead(),Math.max(0,player.length-length));
+            player.loopFrames(start,start+length);
+        }
+        loopLabel=bars<0?"":bars==0?"Beat":bars+" bars";
+        if(bars>=0){
+            if(player.playhead()>=player.length)player.seekTo(0);
+            beatMuted=false;
+        }
+        syncTracks(true);
+        if((resume||bars>=0)&&!player.isPlaying())player.start();
+        status=bars<0?"Loop off":"Looping instrumental · tap Record for separate takes";
+        mirrorTransport(player.isPlaying());emit();
     }
     void togglePlay() {
         if(player==null||capture!=null&&capture.isCapturing())return;
@@ -213,8 +375,8 @@ public final class StudioService extends Service {
         if(player.isPlaying())player.pause();else{if(player.getCurrentPosition()>=player.getDuration()-50)player.seekTo(0);syncTracks(true);player.start();}
         syncTracks(true);mirrorTransport(player.isPlaying());emit();
     }
-    void seekTo(int milliseconds) { if(player!=null&&(capture==null||!capture.isCapturing())){endPreview();player.seekTo(Math.max(0,Math.min(milliseconds,player.getDuration())));syncTracks(true);mirrorTransport(player.isPlaying());emit();} }
-    void restart(){if(player!=null&&(capture==null||!capture.isCapturing())){if(preview!=null){rewindLoop();return;}player.seekTo(0);player.start();syncTracks(true);mirrorTransport(true);emit();}}
+    void seekTo(int milliseconds) { if(player!=null&&(capture==null||!capture.isCapturing())){endPreview();if(player.repeatFrom()>0||player.repeatTo()>0&&!player.repeating()){player.clearLoop();loopLabel="";}player.seekTo(Math.max(0,Math.min(milliseconds,player.getDuration())));syncTracks(true);mirrorTransport(player.isPlaying());emit();} }
+    void restart(){if(player!=null&&(capture==null||!capture.isCapturing())){if(preview!=null){rewindLoop();return;}player.seekTo((int)(player.repeatFrom()/48));player.start();syncTracks(true);mirrorTransport(true);emit();}}
     void stopPlayback(){if(player!=null&&!capture.isCapturing()){if(player.isPlaying())player.pause();player.seekTo(0);pauseTracks();mirrorTransport(false);emit();}}
     void scratchBy(int milliseconds){if(player!=null)seekTo(player.getCurrentPosition()+milliseconds);}
     void setTakeMode(int mode){if(capture!=null&&capture.isCapturing())return;pauseTracks();endPreview();takeMode=Math.max(0,Math.min(2,mode));if(takeMode==0)pauseTracks();else syncTracks(true);emit();}
@@ -243,6 +405,7 @@ public final class StudioService extends Service {
     int queued(){return pendingCount+(library==null?0:library.count());}
     String syncStatus(){
         if(library==null)return "";
+        if(library.standalone)return "On this phone · pair to sync";
         int n=queued();
         if(!openingId.isEmpty())return "Opening saved instrumental…";
         if(!desktopOnline)return "Offline"+(n>0?" · "+n+" saved":"");
@@ -263,7 +426,7 @@ public final class StudioService extends Service {
     }
     private final Runnable sendStash=()->{if(!destroyed)syncNow();};
     private void syncLibrary(){
-        if(library==null||manifest==null||catalogBusy||localRecording||destroyed||android.os.SystemClock.elapsedRealtime()<nextCatalog)return;
+        if(library==null||library.standalone||manifest==null||catalogBusy||localRecording||saving||destroyed||android.os.SystemClock.elapsedRealtime()<nextCatalog)return;
         PocketLibrary db=library;
         SessionClient.Manifest source=manifest;
         int generation=captureGeneration;
@@ -272,7 +435,7 @@ public final class StudioService extends Service {
             try{
                 String result=db.sync(source,()->destroyed||localRecording||generation!=captureGeneration||db!=library);
                 main.post(()->{
-                    if(destroyed||library!=db||localRecording)return;
+                    if(destroyed||library!=db||localRecording||saving||generation!=captureGeneration)return;
                     pendingCount=pendingFiles().length;
                     syncLabel=result;
                     markDesktopOnline();
@@ -330,7 +493,7 @@ public final class StudioService extends Service {
                 for(int i=0;i<assets.length();i++){
                     JSONObject item=assets.getJSONObject(i);
                     SessionClient.Asset asset=new SessionClient.Asset(item);
-                    if(PocketLibrary.find(rows,asset.id)<0)continue;
+                    if(PocketLibrary.find(rows,asset.id)<0||PocketLibrary.unavailable(item))continue;
                     asset.file=db.audio(item);
                     audio.put(asset.id,new TrackPlayer(asset,media(asset.file)));
                 }
@@ -368,7 +531,7 @@ public final class StudioService extends Service {
                     studioConnected=true;progress=-1;status="Connected";emit();
                 });
             }catch(Exception e){
-                main.post(()->{if(version!=loadRevision)return;openingId="";if(manifest==null&&!destroyed)pair(primary);else update("Could not open offline song · "+message(e),-1);});
+                main.post(()->{if(version!=loadRevision)return;openingId="";if(manifest==null&&!destroyed&&!db.standalone)pair(primary);else update("Could not open offline song · "+message(e),-1);});
             }
         });
     }
@@ -521,7 +684,7 @@ public final class StudioService extends Service {
     private void startLoop(SessionClient.Asset asset,LocalAudio decoded,String id,String writingId){
         try{
             LocalAudio audio=decoded!=null?decoded:media(asset.file);
-            pauseTracks();endPreview();
+            player.pause();pauseTracks();endPreview();loopLabel="";player.repeat(false);
             preview=new TrackPlayer(asset,audio);
             trackPlayers.add(preview);takeMode=3;loopId=id;
             loopStartMs=Math.max(0,(int)Math.round(asset.start*1000));
@@ -747,7 +910,7 @@ public final class StudioService extends Service {
         main.removeCallbacks(tick);
         releasePlayers();
         if(wakeLock.isHeld())wakeLock.release();
-        if(source!=null)controls.execute(()->{
+        if(source!=null&&!source.baseUrl.isEmpty())controls.execute(()->{
             try{SessionClient.sendControl(source,"disconnect",0,false,0,clientId,performer);}
             catch(Exception ignored){}
         });
@@ -755,8 +918,9 @@ public final class StudioService extends Service {
         stopSelf();
     }
     void toggleRecord() {
+        if(importing||saving){update("Still saving your last recording…",-1);return;}
         if(!openingId.isEmpty()&&!capture.isCapturing()){update("Wait for the selected song to load.",-1);return;}
-        if(manifest==null||player==null){update("Pair and cache the instrumental first.",-1);return;}
+        if(manifest==null||player==null){update("Import an instrumental or pair with your PC first.",-1);return;}
         try {
             if(capture.isCapturing())finishTake();
             else{foregroundMode(true);beginTake();}
@@ -784,13 +948,40 @@ public final class StudioService extends Service {
         if(capture.isCapturing())main.postDelayed(stopCalibration,5000);
     }
     private void beginTake() throws Exception {
-        captureGeneration++;localRecording=true;activeRoute=routeTiming();loadingId="";endPreview();
-        capture.arm(recordingMode);
-        File folder=new File(getFilesDir(),"takes");if(!folder.isDirectory()&&!folder.mkdirs())throw new Exception("Could not create take storage.");
-        String id=UUID.randomUUID().toString();if(calibrating)folder=getCacheDir();activeTake=new File(folder,id+".wav");activeMeta=new File(folder,id+".json");
-        pauseTracks();if(player.getCurrentPosition()>=player.getDuration()-50)player.seekTo(0);double pressedAt=player.getCurrentPosition()/1000.0,preRoll=capture.startTake(activeTake),start=pressedAt-preRoll;activePressedAt=pressedAt;activePreRoll=preRoll;
-        JSONObject metadata=new JSONObject().put("id",id).put("writingId",selectedWriting).put("targetId",manifest.targetId).put("songName",title).put("beatHash",manifest.sha256).put("pairing",library==null?"":library.identity()).put("start",start).put("pressedAt",pressedAt).put("preRoll",preRoll).put("performer",performer).put("recordingMode",recordingMode).put("hardwareAec",capture.aecEnabled()).put("created",System.currentTimeMillis());writeText(activeMeta,metadata.toString());
-        applyMixerVolumes();if(!player.isPlaying())player.start();status="Recording locally · network can disconnect";progress=-1;PocketLog.write("record-start","target="+shortId(manifest.targetId)+" id="+shortId(id)+" start="+String.format(java.util.Locale.ROOT,"%.3f",start));emit();
+        stopVoice();captureGeneration++;localRecording=true;activeRoute=routeTiming();loadingId="";recordingWarning="";
+        // Leave the active stream and section alone. Clearing a take preview
+        // here would close the output and throw away queued Bluetooth audio.
+        activeFrom=player.repeatFrom();activeTo=player.repeatTo();
+        loopClock=new LoopClock();
+        if(activeTo>0&&activeTo-activeFrom<PassPlan.MIN)throw new java.io.IOException("Choose a longer loop.");
+        capture.arm(recordingMode,getSystemService(android.media.AudioManager.class),activeRoute.bluetooth);
+        String id=UUID.randomUUID().toString();
+        activeTake=calibrating?new File(getCacheDir(),id+".wav"):recordings.wav(id);
+        activeMeta=calibrating?new File(getCacheDir(),id+".json"):recordings.journal(id);
+        if(!player.isPlaying()&&player.playhead()>=(activeTo>0?activeTo:player.length)-2400)
+            player.seekTo((int)(activeFrom/48));
+        double pressedAt=player.playhead()/48000.0;
+        double preRoll=capture.startTake(activeTake);
+        activePressedAt=pressedAt;activePreRoll=preRoll;
+        pauseTracks();applyMixerVolumes();
+        if(!player.isPlaying())player.start();
+        JSONObject metadata=new JSONObject().put("id",id).put("writingId",selectedWriting)
+            .put("targetId",manifest.targetId).put("songName",title).put("beatHash",manifest.sha256)
+            .put("pairing",library==null?"":library.identity()).put("start",pressedAt-preRoll)
+            .put("loopFrom",activeFrom).put("loopTo",activeTo).put("pressedAt",pressedAt)
+            .put("preRoll",preRoll).put("performer",performer).put("recordingMode",recordingMode)
+            .put("hardwareAec",capture.aecEnabled()).put("created",System.currentTimeMillis());
+        for(int i=0;i<book.length();i++){
+            JSONObject page=book.optJSONObject(i);
+            if(selectedWriting.equals(page.optString("id"))){
+                metadata.put("words",page.optString("text"));break;
+            }
+        }
+        try{RecordingJournal.save(activeMeta,metadata);}
+        catch(Exception error){capture.stopTake();syncTracks(true);throw error;}
+        wakeLock.acquire(7*60*60*1000L);
+        status=activeRoute.bluetooth?"Recording · Bluetooth playback":"Recording on phone";
+        progress=-1;emit();
     }
     private void finishTake() throws Exception {
         File take=capture.stopTake(),meta=activeMeta;activeTake=activeMeta=null;
@@ -798,7 +989,9 @@ public final class StudioService extends Service {
         localRecording=false;
         if(take==null||meta==null)return;
         double estimated=activePressedAt-activePreRoll;
-        long mic=capture.firstSampleNs(),output=player.songOrigin;
+        boolean clockReady=loopClock.micOrigin!=0;
+        long mic=clockReady?loopClock.micOrigin:capture.firstSampleNs();
+        long output=PassPlan.origin(mic,clockReady?loopClock.outputOrigin:player.songOrigin,estimated,activeFrom,activeTo);
         double baseline=TakeTiming.placement(mic,output,estimated,0);
         if(calibrating){
             player.pause();syncTracks(true);calibrating=false;main.removeCallbacks(stopCalibration);
@@ -840,14 +1033,42 @@ public final class StudioService extends Service {
         }
         JSONObject info=new JSONObject(readText(meta)).put("start",start)
             .put("timingReliable",validClock&&sameRoute&&(!activeRoute.bluetooth||activeRoute.saved()));
-        File tmp=new File(meta.getPath()+".tmp");
-        writeText(tmp,info.toString());android.system.Os.rename(tmp.getPath(),meta.getPath());
-        PocketLog.write("timing","hardware="+(mic!=0&&output!=0)+" offsetMs="+Math.round((start-estimated)*1000));
-        status="Take saved on phone";progress=-1;
-        try{prepareLatest(take,Math.max(0,start),Math.max(0,-start));}
-        finally{if(library!=null){pendingCount=pendingFiles().length;loadLocal(currentSong(),false);}retryPending();}
-        if(takeMode==1)reviewLatest();else syncTracks(true);
-        mirrorTransport(player.isPlaying());emit();
+        RecordingJournal.setTiming(info,loopClock,(take.length()-44)/2);
+        RecordingJournal.save(meta,info);
+        wakeLock.acquire(2*60*60*1000L);
+        saving=true;
+        status="Saving takes…";progress=-1;
+        // A new pass is always auditioned on its own. Never layer a whole
+        // freestyle session (or the preceding review) on the backing track.
+        if(activeTo>0){
+            latestPlayer=null;latestTakeId="";latestOriginalFile=latestCleanFile=null;
+            if(preview!=null){
+                trackPlayers.remove(preview);preview=null;loopId="";loopLabel="Section";takeMode=2;
+            }
+        }
+        syncTracks(true);mirrorTransport(player.isPlaying());emit();
+        String song=currentSong();
+        recordingIO.execute(()->{
+            try{
+                RecordingJournal.Result result=recordings.publish(meta);
+                main.post(()->{
+                    saving=false;if(destroyed)return;
+                    pendingCount=pendingFiles().length;
+                    status=result.continuous?"Saved full recording · "+result.count+" takes":"Take saved on phone";
+                    if(!recordingWarning.isEmpty())status=recordingWarning+" "+status;
+                    if(song.equals(currentSong())){
+                        if(!result.continuous&&result.last!=null)try{
+                            prepareLatest(result.last,Math.max(0,result.start),Math.max(0,-result.start));
+                        }catch(Exception e){status="Take saved · preview unavailable";}
+                        if(library!=null)loadLocal(song,false);
+                        if(takeMode==1)reviewLatest();else syncTracks(true);
+                    }
+                    retryPending();emit();
+                });
+            }catch(Exception error){
+                main.post(()->{saving=false;if(!destroyed)update("Original kept. Free space and reopen Pocket to finish saving.",-1);});
+            }
+        });
     }
     private void upload(File take,File meta) {
         String key=take.getName();if(destroyed||!uploadsInFlight.add(key))return;
@@ -857,7 +1078,7 @@ public final class StudioService extends Service {
                 JSONObject saved=new JSONObject(readText(meta));
                 SessionClient.Manifest uploadSession=manifest;String id=saved.getString("id"),target=saved.optString("targetId");if(uploadSession==null||!target.equals(uploadSession.targetId))return; // prepare() retries saved takes when their song reopens.
                 AudioCapture.repairWav(take);update("Sending saved take to the desktop…",0);
-                JSONObject result=SessionClient.uploadTake(uploadSession,id,saved.optString("writingId",""),take,saved.optDouble("start",0),saved.optBoolean("timingReliable"),saved.optString("performer",performer),saved.optString("recordingMode","raw"),saved.optBoolean("hardwareAec"),saved.optString("beatHash"),()->localRecording,(done,total)->update("Sending saved take to the desktop…",percent(done,total)));
+                JSONObject result=SessionClient.uploadTake(uploadSession,saved,take,()->localRecording,(done,total)->update("Sending saved take to the desktop…",percent(done,total)));
                 if(uploadSession.kind.equals("record")&&result.optString("takeId").isEmpty())
                     throw new java.io.IOException("Waiting for Windows to confirm the saved take.");
                 // A review download is optional. Never re-upload a committed original because its preview failed.
@@ -951,7 +1172,7 @@ public final class StudioService extends Service {
     void checkUpdateNow(){checkForUpdate(true);}
     private void checkForUpdate(boolean manual){
         SessionClient.Manifest source=manifest;long now=android.os.SystemClock.elapsedRealtime();
-        if(source==null){if(manual)update("Pair with Windows Studio to check for updates over Wi-Fi.",-1);return;}
+        if(source==null||source.baseUrl.isEmpty()){if(manual)update("Pair with Windows Studio to check for updates over Wi-Fi.",-1);return;}
         if(capture!=null&&capture.isCapturing()){if(manual)update("Stop recording before checking for updates.",-1);return;}
         if(updateCheckInFlight||downloadingUpdate.get()||!manual&&(!desktopOnline||now<nextUpdateCheck))return;
         updateCheckInFlight=true;nextUpdateCheck=now+60000;if(manual)update("Checking for updates…",-1);
@@ -966,7 +1187,7 @@ public final class StudioService extends Service {
         long revision=lastDesktopTransportRevision;controls.execute(()->{try{SessionClient.Transport state=SessionClient.sendControl(current,"clock",seconds,playing,revision,clientId,performer);acceptDesktopTransport(current,state);}catch(Exception error){Log.d("FirstDraftPocket","Desktop transport temporarily unavailable: "+message(error));markDesktopOffline(error);}finally{main.post(()->transportPollInFlight=false);}});
     }
     private void acceptDesktopTransport(SessionClient.Manifest source,SessionClient.Transport state){
-        main.post(()->{if(manifest!=source||player==null||capture.isCapturing())return;if(!lastPrimary.equals(source.baseUrl))rememberRoutes(source);if(!state.targetId.isEmpty()&&!state.targetId.equals(source.targetId)){followDesktop(source,state.targetId);return;}if(localChoice&&state.targetId.equals(currentSong()))localChoice=false;boolean restoring=library!=null&&(!desktopOnline||desktopInstance.isEmpty());if(!state.instanceId.equals(desktopInstance)){desktopInstance=state.instanceId;lastDesktopTransportRevision=-1;}boolean reconnected=!desktopOnline;markDesktopOnline();if(state.revision<=lastDesktopTransportRevision){if(reconnected)emit();return;}lastDesktopTransportRevision=state.revision;if(restoring&&player.isPlaying())return;if(capture!=null&&capture.isCapturing()){emit();return;}int target=(int)Math.max(0,Math.min(player.getDuration(),Math.round(state.position*1000)));if(preview!=null&&state.revision>0)endPreview();if(Math.abs(player.getCurrentPosition()-target)>70)player.seekTo(target);if(state.playing&&!player.isPlaying())player.start();else if(!state.playing&&player.isPlaying())player.pause();syncTracks(true);emit();});
+        main.post(()->{if(manifest!=source||player==null||capture.isCapturing())return;if(!lastPrimary.equals(source.baseUrl))rememberRoutes(source);if(!state.targetId.isEmpty()&&!state.targetId.equals(source.targetId)){followDesktop(source,state.targetId);return;}if(localChoice&&state.targetId.equals(currentSong()))localChoice=false;boolean restoring=library!=null&&(!desktopOnline||desktopInstance.isEmpty());if(!state.instanceId.equals(desktopInstance)){desktopInstance=state.instanceId;lastDesktopTransportRevision=-1;}boolean reconnected=!desktopOnline;markDesktopOnline();if(state.revision<=lastDesktopTransportRevision){if(reconnected)emit();return;}lastDesktopTransportRevision=state.revision;if((restoring||isLooping())&&player.isPlaying())return;if(capture!=null&&capture.isCapturing()){emit();return;}int target=(int)Math.max(0,Math.min(player.getDuration(),Math.round(state.position*1000)));if(preview!=null&&state.revision>0)endPreview();if(Math.abs(player.getCurrentPosition()-target)>70)player.seekTo(target);if(state.playing&&!player.isPlaying())player.start();else if(!state.playing&&player.isPlaying())player.pause();syncTracks(true);emit();});
     }
     private void markDesktopOnline(){lastDesktopContact=System.currentTimeMillis();controlFailures=0;if(desktopOnline)return;desktopOnline=true;PocketLog.write("desktop-reconnected","route="+(manifest==null?"none":route(manifest)));if(capture==null||!capture.isCapturing())status="Desktop reconnected · session ready";retryPending();}
     private void markDesktopOffline(Exception error){main.post(()->{controlFailures++;if(controlFailures<3||!desktopOnline)return;desktopOnline=false;PocketLog.write("desktop-disconnected","failures="+controlFailures+" message="+message(error));if(capture==null||!capture.isCapturing())status="Desktop reconnecting · playback and recording stay local";emit();});}
@@ -976,11 +1197,14 @@ public final class StudioService extends Service {
         List<String> labels=new ArrayList<>();List<Boolean> muted=new ArrayList<>(),solo=new ArrayList<>();List<Double> starts=new ArrayList<>(),durations=new ArrayList<>();labels.add("Instrumental");muted.add(beatMuted);solo.add(beatSolo);for(TrackPlayer track:trackPlayers){labels.add(track.asset.label);muted.add(track.muted);solo.add(track.solo);starts.add(track.asset.start);durations.add(track.asset.duration>0?track.asset.duration:track.player.getDuration()/1000.0);}if(latestPlayer!=null){labels.add("Latest phone take");muted.add(latestMuted);solo.add(latestSolo);starts.add(latestPressedAt);durations.add(latestPlayer.getDuration()/1000.0);}SessionClient.Manifest offered=updateManifest!=null?updateManifest:manifest;boolean update=offered!=null&&offered.appVersionCode>BuildConfig.VERSION_CODE&&!offered.appUrl.isBlank();boolean[] muteValues=new boolean[muted.size()],soloValues=new boolean[solo.size()];for(int i=0;i<muted.size();i++){muteValues[i]=muted.get(i);soloValues[i]=solo.get(i);}double[] startValues=new double[starts.size()],durationValues=new double[durations.size()];for(int i=0;i<starts.size();i++){startValues[i]=starts.get(i);durationValues[i]=durations.get(i);}String aec=!capture.isCapturing()?"Microphone off · tap Record to start":recordingMode.equals("speaker_clean")?"VOICE PRESERVED · CLEANUP ON DESKTOP":recordingMode.equals("headphones")?"AEC OFF · HEADPHONES":capture.audioSource()==android.media.MediaRecorder.AudioSource.UNPROCESSED?"Raw microphone input":"Raw unavailable · using standard microphone";return new Snapshot(status,title,lyrics,performer,coverPath,manifest==null?"":route(manifest),recordingMode,aec,offered==null?"":offered.appVersionName,progress,position,duration,pendingCount,takeMode,labels.toArray(new String[0]),muteValues,soloValues,studioBpm,startValues,durationValues,manifest!=null,player!=null&&player.isPlaying(),capture!=null&&capture.isCapturing(),update,desktopOnline,latestCleanFile!=null&&latestCleanFile.isFile(),latestUseClean,cleanQuality,cleanReductionDb,echoDelayMs,latestPlayer!=null,latestEffectAvailable);
     }
     private final Runnable tick=new Runnable(){@Override public void run(){
-        if(!capture.isCapturing()){
+        if(capture.isCapturing()){
+            if(player!=null&&loopClock!=null&&activeTo>activeFrom)
+                loopClock.sample(capture.frames(),player.presented,capture.firstSampleNs(),player.songOrigin);
+        }else{
             if(player!=null&&takeMode==1&&player.getCurrentPosition()>=reviewEnd*1000){
                 takeMode=2;syncTracks(true);
             }
-            exchangeTransport();syncStudio();
+            if(library==null||!library.standalone){exchangeTransport();syncStudio();}
         }
         if(listener!=null&&player!=null&&(player.isPlaying()||capture.isCapturing()))emit();
         main.postDelayed(this,120);
@@ -995,7 +1219,7 @@ public final class StudioService extends Service {
         PocketLog.write("app-stop","recording="+(capture!=null&&capture.isCapturing())+" pending="+snapshot().pending);
         main.removeCallbacksAndMessages(null);
         try { if(capture!=null&&capture.isCapturing())capture.stopTake(); } catch(Exception ignored) {}
-        if(capture!=null)capture.release();releasePlayers();catalogThread.shutdownNow();network.shutdownNow();vocals.shutdownNow();updates.shutdownNow();controls.shutdown();if(wakeLock!=null&&wakeLock.isHeld())wakeLock.release();super.onDestroy();
+        if(capture!=null)capture.release();releasePlayers();catalogThread.shutdownNow();recordingIO.shutdown();network.shutdownNow();vocals.shutdownNow();updates.shutdownNow();controls.shutdown();if(wakeLock!=null&&wakeLock.isHeld())wakeLock.release();super.onDestroy();
     }
     private LocalAudio media(File file)throws Exception{return LocalAudio.read(file);}
     private void prepareLatest(File take,double pressedAt,double preRoll)throws Exception{latestPressedAt=pressedAt;latestPreRoll=preRoll;latestTakeId=take.getName().replaceFirst("\\.wav$","");File folder=new File(getFilesDir(),"sessions/"+safe(manifest.targetId)),copy=new File(folder,"latest-phone-take.wav");try(FileInputStream input=new FileInputStream(take);FileOutputStream output=new FileOutputStream(copy,false)){byte[] bytes=new byte[64*1024];int n;while((n=input.read(bytes))>=0)output.write(bytes,0,n);}latestOriginalFile=copy;latestCleanFile=null;latestUseClean=false;latestEffectAvailable=false;cleanQuality=0;cleanReductionDb=echoDelayMs=0;loadLatestVersion();}
@@ -1006,7 +1230,7 @@ public final class StudioService extends Service {
     private void syncTracks(boolean force){
         if(player==null)return;
         applyMixerVolumes();
-        if(capture.isCapturing()||allMuted){player.tracks();return;}
+        if(capture.isCapturing()||allMuted||beatLoop()){player.tracks();return;}
         List<StudioOutput.Clip> clips=new ArrayList<>();
         for(TrackPlayer t:trackPlayers){
             SessionClient.Asset a=t.asset;
@@ -1025,7 +1249,7 @@ public final class StudioService extends Service {
         boolean recording=capture!=null&&capture.isCapturing();boolean anySolo=beatSolo||latestSolo;for(TrackPlayer track:trackPlayers)anySolo|=track.solo;float beat=recording?1:allMuted?beatGain/max:(beatMuted||anySolo&&!beatSolo)?0:beatGain/max;if(player!=null)player.setVolume(beat,beat);for(TrackPlayer track:trackPlayers){float gain=(track.muted||anySolo&&!track.solo)?0:(float)(track.asset.gain/max);track.player.setVolume(gain,gain);}if(latestPlayer!=null){float gain=(latestMuted||anySolo&&!latestSolo)?0:1/max;latestPlayer.setVolume(gain,gain);}}
     private void pauseTracks(){if(player!=null)player.tracks();}
     private void releasePlayers(){
-        if(player!=null)player.release();
+        stopVoice();if(player!=null)player.release();
         endPreview();requestedWriting="";player=null;latestPlayer=null;trackPlayers.clear();
     }
 

@@ -14,6 +14,7 @@ public final class OutputSmokeTest extends Instrumentation {
         Bundle result=new Bundle();
         AtomicReference<String> failure=new AtomicReference<>();
         try{
+            PerformanceTest.check(getTargetContext());
             OfflineLibraryTest.check(getTargetContext());
             OfflineStashTest.check(getTargetContext());
             new RouteTiming(getTargetContext(),"headphones");
@@ -28,6 +29,14 @@ public final class OutputSmokeTest extends Instrumentation {
             Thread.sleep(1200);
             if(player.getCurrentPosition()<=500||failure.get()!=null)
                 throw new AssertionError("Seek failed "+failure.get());
+            player.pause();player.seekTo(3750);player.repeat(true);player.start();
+            Thread.sleep(900);
+            if(!player.isPlaying()||player.getCurrentPosition()>=2000)throw new AssertionError("Whole instrumental did not repeat");
+            long first=player.songOrigin;
+            player.tracks();player.repeat(false);
+            Thread.sleep(200);
+            if(!player.isPlaying()||first!=0&&Math.abs(player.songOrigin-first)>150000000L)
+                throw new AssertionError("Repeat toggle restarted the audio stream");
             result.putString("result","PASS, output timestamp available = "+(player.songOrigin!=0));
             finish(Activity.RESULT_OK,result);
         }catch(Throwable problem){
