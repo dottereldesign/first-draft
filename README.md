@@ -35,6 +35,14 @@ Came in half a beat before the drums? That’s where you’ll hear your voice wh
 
 Next time you sit down to write, you can get on with bar thirteen.
 
+## Three-minute beat. Thirty-minute drive.
+
+While you’re parked, connect your phone to **your car’s Bluetooth** and open the beat in First Draft Pocket. Try a short take to check the sound. Pocket is designed to keep the beat playing through your car speakers while your phone’s mic picks up your voice.
+
+Tap **Loop beat**, then **Loop takes**. Lock the screen and secure your phone before you set off. Missed your cue? The beat comes right back around. Found a better way to say it? Try it on the next pass.
+
+When you’re parked again, tap **Stop & save**. Each pass gets its own take. Started a hook on one loop and finished it on the next? **Session → Full loop recordings** lets you save the whole freestyle as one uninterrupted WAV.
+
 ## Key features
 
 > “Is there a way to loop specific parts of a track to do repeated takes?” [r/Bandlab](https://www.reddit.com/r/Bandlab/comments/1qpuod9/takes/)
@@ -51,7 +59,7 @@ Next time you sit down to write, you can get on with bar thirteen.
 
 > “Are there any apps to let you play your beat and record at the same time or any other solutions?” [r/musicproduction](https://www.reddit.com/r/musicproduction/comments/1hp5xce/how_to_record_vocals_while_hearing_the_beat_on_an/)
 
-- **Start with a beat on your phone.** Import an audio file straight into Pocket, even before you pair. Tap *Loop beat* to let the instrumental run on its own. Play the beat through a Bluetooth speaker and record a half-hour freestyle with the screen locked.
+- **Start with a beat on your phone.** Import an audio file straight into Pocket, even before you pair. Tap *Loop beat* to let the instrumental run on its own while you write. It works offline, too.
 - **Pick up on your PC.** Pair once and record anywhere, even offline. Open both apps on the same Wi-Fi and your beats, takes and Stash sync automatically. Your vocals and instrumental stay on separate tracks.
 
 [Get started](docs/GETTING_STARTED.md) · [All downloads](https://github.com/dottereldesign/first-draft/releases/latest)
